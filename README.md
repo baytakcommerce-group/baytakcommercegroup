@@ -17,7 +17,7 @@ Open catalog.js in a text editor. Find a product by its unique id. Keep image as
 "images": ["gallery/ff2-0.jpg", "gallery/ff2-1.jpg", "gallery/ff2-2.jpg", "gallery/ff2-3.jpg"]
 ```
 
-Use your own HTTPS image links or copy matching files into gallery/ and use their paths. Match case exactly. To use only four photos, leave the last entry empty. Use unique filenames and square images. The supplied B100, B101, B102 and B111 galleries illustrate the feature. Other items start with a single photo.
+Use your own HTTPS image links or copy matching files into gallery/ and use their paths. Match case exactly. To use only four photos, leave the last entry empty. Use unique filenames and square images. All 97 products have five views. For the 93 updated galleries, the additional files are in gallery/angles/ and are named by product ID and photo position. Keep the existing gallery files when merging this update. Additional angles are AI illustrations and should be checked against real supplier photos.
 
 ## Video
 
