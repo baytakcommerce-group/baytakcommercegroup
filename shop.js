@@ -30,7 +30,7 @@ const head=(title,to='shop',label='View all')=>`<div class="row heading"><h2>${t
 const saveBtn=p=>`<button class="heart" data-save="${p.id}" aria-label="Save ${esc(p.name)}">${icon('heart')}</button>`
 function cards(list){return '<div class="grid">'+list.map(p=>`<article>
 <a href="#item/${p.id}"><div class="pic">${photo(p.image,p.name)}</div><small>${esc(p.category)}</small><h3>${esc(p.name)}</h3></a>
-${saveBtn(p)}<div class="row"><b>${price(p.price)}</b><button aria-label="Add ${esc(p.name)} to cart" data-add="${p.id}">${icon('plus')}</button></div></article>`).join('')+'</div>'}
+${saveBtn(p)}<div class="row"><b>${price(p.price)}</b></div>${actions(p)}</article>`).join('')+'</div>'}
 const picks=['B100','B111','B101','B102','B108','B105','B110','B109'].map(find).filter(Boolean)
 const budget=products.filter(p=>p.price<10)
 const categoryLinks=()=>cats.map((c,i)=>`<a href="#cat/${i}">${esc(c.name)}${icon('right')}</a>`).join('')
@@ -47,20 +47,6 @@ function hero(){
 0${slide+1}<div class="line"><i style="left:${slide*100/3}%"></i></div><span>03</span></div></div></div>`
 }
 const travel=['B102','B103','4343','4433'].map(find).filter(Boolean)
-function calculator(){
- const form=$('#estimate')
- if(!form)return
- function update(){
- const values=[...form.querySelectorAll('input')].map(i=>i.valueAsNumber)
- const [cost,sale,ship,fees]=values
- const profit=Math.round((sale-cost-ship-fees)*100)/100
- $('#profit').textContent=form.checkValidity()&&values.every(Number.isFinite)?(profit<0?'−':'')+price(Math.abs(profit))+'  ·  '+(100*profit/sale).toFixed(1)+'% margin':'Check the amounts above'
- }
- form.onsubmit=e=>e.preventDefault()
- form.oninput=update
- $('#unit').onchange=()=>{$('#cost').value=$('#unit').value;update()}
- update()
-}
 function shelf(i){
  const c=cats[i],list=products.filter(p=>p.category===c.name)
  return `<section class="wrap block department count-${list.length}" id="dept-${i}"><div class="row heading"><h2>${esc(c.name)} <small>${list.length}</small></h2>${link('cat/'+i,'Shop category')}</div>${cards(list)}</section>`
@@ -82,22 +68,16 @@ ${shelf(4)}<div class="blush">${shelf(3)}</div>${shelf(10)}
 </div>
 ${shelf(1)}${shelf(6)}<div class="tint">${shelf(8)}</div>${shelf(7)}${shelf(9)}${shelf(5)}${shelf(13)}
 ${order.slice(14).map(shelf).join('')}
-<section id="dropship"><div class="wrap split block"><div><div class="kicker">Baytak for business</div><h2>Dropship with Baytak</h2><p>Source products for your store and request delivery directly to your customer.</p>
-<ol><li>Pick products and quantities for one destination.</li><li>Choose Dropshipping in your cart and send the request.</li><li>Confirm stock, costs and delivery terms with our team before you commit.</li></ol>
-${link('shop','Browse the catalog','btn')} <a class="more" href="mailto:${salesEmail}?subject=Dropshipping%20inquiry">Talk to us ${icon('arrow')}</a></div><div id="video-slot">${store.videoUrl?`<button class="poster" data-video>${photo(store.videoPoster)}<b>▶ &nbsp; ${esc(store.videoTitle)}</b></button>`:photo(store.videoPoster,'Packing a shipment')}</div></div></section>
-<section class="wrap block split tools"><div><div class="kicker">Seller tools</div><h2>Estimate your margin</h2><p>Choose a product and enter your own selling price and costs. See how much you could keep on each sale.</p><p>All amounts are in USD per item. These example figures exclude taxes and any costs you leave out.</p></div>
-<form id="estimate"><label>Product<select id="unit">${products.map(p=>`<option value="${p.price}">${esc(p.name)}</option>`).join('')}</select></label>
-<div class="amounts">${['Product cost','Selling price','Shipping','Other costs'].map((label,i)=>`<label>${label}<input ${i===0?'id="cost"':''} type="number" min="${i===1?0.01:0}" max="1000000" step="0.01" required value="${[products[0].price,79,6,4][i]}"></label>`).join('')}</div>
-<div>Estimated profit per sale<output id="profit"></output></div></form></section>
-<section class="source"><div class="wrap block"><h2>Looking for something else?</h2><p>Send the product name or a link, the quantity you need and the destination country. Ask our team about sourcing options.</p><a class="btn" href="mailto:${salesEmail}?subject=Product%20sourcing%20request&body=Product%20or%20link%3A%20%0AQuantity%3A%20%0ADestination%3A%20">Request a product ${icon('arrow')}</a></div></section>
+<section id="delivery-info"><div class="wrap split block"><div><div class="kicker">Baytak delivery</div><h2>From our store to your door.</h2><p>Shop directly with Baytak. We coordinate delivery with our shipping partners and help with questions before and after your purchase.</p>
+${link('help','Shipping & returns','btn')}</div><div id="video-slot">${store.videoUrl?`<button class="poster" data-video>${photo(store.videoPoster)}<b>▶ &nbsp; ${esc(store.videoTitle)}</b></button>`:photo(store.videoPoster,'Packing a shipment')}</div></div></section>
 <section id="help" class="wrap block faq"><h2>Shopping with Baytak</h2><div>${[
-['How do I order?','Add items to your cart and prepare an email request. Send it using your email app or copy the details into a message. A request does not charge you or reserve stock.'],
-['Where do you ship?','Include your country and postal code so we can check the delivery route, timing and cost with the supplier. Items may ship separately.'],
-['Are prices and images final?','Prices are indicative in USD. Some products are examples and images are illustrative. Ask for verified photos, specifications, taxes and a final quote before ordering.'],
-['Can I ship to a customer?','Select Dropshipping in your cart. Request packaging and tracking details for your destination. Confirm availability before listing products in your own shop.'],
-['How do returns work?','Request the return window and conditions with your quote. For an issue with a delivery, contact Baytak with your order reference and wait for the correct return address.']
+['How do I place an order?','Use Buy Now for one product or check out from your cart. Enter your delivery details, review the order and send it to Baytak using your email app. We confirm availability and the final total before payment.'],
+['Where do you deliver?','We check delivery options for your destination. Some items may arrive in separate packages.'],
+['How do I pay?','We confirm the available payment options by email. Never send payment card numbers or banking credentials in an email.'],
+['Are the photos and prices final?','Images are illustrative and prices are estimates in USD. We confirm product details, delivery charges and taxes with you before payment.'],
+['How do I track or return an order?','Contact Baytak with your order reference for tracking or return instructions. Please confirm the return window before purchase and the address before shipping anything back.']
 ].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`
- hero();calculator()
+ hero()
 
 
 }
@@ -115,20 +95,95 @@ function listing(title,list){
  }
  $('#filter').onchange=$('#sort').onchange=update;update()
 }
-function detail(p){
- main.innerHTML=`<div class="wrap block"><a href="#shop">← All products</a><section class="split product">
- ${photo(p.image,p.name)}<div><div class="kicker">${esc(p.category)}</div><h1>${esc(p.name)}</h1><h3>${price(p.price)} USD</h3><p>${esc(p.description)}</p>
- ${Object.entries(p.specs||{}).map(([k,v])=>`<div class="row spec">${esc(k)}<b>${esc(v)}</b></div>`).join('')}
- <div class="buy"><input type="number" min="1" max="999" value="1" aria-label="Quantity" id="qty"><button class="btn" data-add="${p.id}">Add to cart</button>${saveBtn(p)}</div>
- <p>${p.sample?'Sample listing. ':''}Image for illustration. Confirm availability, final pricing and shipping by email. SKU ${esc(p.id)}</p></div></section>
- ${head('Explore more')}${cards([...products.filter(x=>x.category===p.category),...picks.filter(x=>x.category!==p.category)].filter(x=>x!==p).slice(0,4))}</div>`
+function actions(p){
+ return `<div class="actions"><button data-add="${p.id}">Add to Cart</button><button data-now="${p.id}">Buy Now</button></div>`
 }
+function detail(p){
+ const images=[...new Set([p.image,...(p.images||[])].filter(Boolean))].slice(0,5)
+ const cat=cats.findIndex(c=>c.name===p.category)
+ main.innerHTML=`<div class="wrap block"><a href="#home">Home</a> &nbsp; / &nbsp; <a href="#cat/${cat}">${esc(p.category)}</a>
+ <section class="split product">
+ <div class="gallery">
+ <div class="stage"><button id="enlarge" aria-label="Enlarge product photo"></button>
+ ${images.length>1?'<button class="backward" data-move="-1" aria-label="Previous photo">'+icon('left')+'</button><button class="forward" data-move="1" aria-label="Next photo">'+icon('right')+'</button>':''}
+ <span id="position"></span></div>
+ <div class="thumbs">${images.length>1?images.map((src,i)=>`<button aria-label="Show photo ${i+1}" data-thumb="${i}">${photo(src)}</button>`).join(''):''}</div>
+ </div><div class="info"><div class="kicker">${esc(p.category)}</div><h1>${esc(p.name)}</h1>
+ <h3>${price(p.price)} <small>USD</small></h3><p>${esc(p.description)}</p>
+ <div class="buy"><label for="qty">Quantity</label><button data-less aria-label="Decrease quantity">−</button><input type="number" min="1" max="999" required value="1" id="qty"><button data-more aria-label="Increase quantity">+</button>${saveBtn(p)}</div>
+ ${actions(p)}
+ <p class="fine">Shipping and taxes confirmed by email before payment. Product images are illustrative.</p>
+ <details open><summary>Product details</summary><div class="row spec">Item number <b>${esc(p.id)}</b></div>
+ ${Object.entries(p.specs||{}).map(([k,v])=>`<div class="row spec">${esc(k)}<b>${esc(v)}</b></div>`).join('')}</details>
+ <details><summary>Shipping & returns</summary><p>We’ll confirm delivery timing and return terms for your address before you pay. For help with an existing order, <a class="blue" href="#contact">contact Baytak</a>.</p></details>
+ </div></section>${head('You may also like')}${cards([...products.filter(x=>x.category===p.category),...picks.filter(x=>x.category!==p.category)].filter(x=>x!==p).slice(0,4))}</div>`
+ let current=0
+ function show(i){
+   current=(i+images.length)%images.length
+   $('#enlarge').innerHTML=photo(images[current],p.name+' · '+(current+1))
+   $('#position').textContent=images.length>1?(current+1)+' / '+images.length+'  ·  Zoom':'Zoom'
+   main.querySelectorAll('[data-thumb]').forEach((b,j)=>b.setAttribute('aria-pressed',j===current))
+ }
+ show(0)
+ main.querySelectorAll('[data-thumb]').forEach(b=>b.onclick=()=>show(+b.dataset.thumb))
+ main.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>show(current+Number(b.dataset.move)))
+ $('.gallery').onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(current+(e.key==='ArrowRight'?1:-1))}}
+ let x=0,swiped=false
+ const stage=$('#enlarge')
+ stage.ontouchstart=e=>{x=e.touches[0].clientX;swiped=false}
+ stage.ontouchend=e=>{const diff=e.changedTouches[0].clientX-x;if(Math.abs(diff)>45){swiped=true;show(current+(diff<0?1:-1))}}
+ stage.onclick=()=>{if(swiped){swiped=false;return}panel(p.name,photo(images[current],p.name),'zoom')}
+ $('[data-less]').onclick=()=>$('#qty').stepDown()
+ $('[data-more]').onclick=()=>$('#qty').stepUp()
+}
+function basket(){
+ const list=items()
+ const n=list.reduce((sum,i)=>sum+i.qty,0)
+ main.innerHTML=`<div class="wrap block shopping"><a href="#shop">← Continue shopping</a><h1>Your cart</h1>
+ ${!list.length?'<p>Your cart is empty.</p>'+link('shop','Shop all products','btn'):`<div class="columns"><section><h3>${n} item${n===1?'':'s'}</h3>
+ ${list.map(({product:p,qty:q})=>`<div class="lineitem">${photo(p.image,p.name)}<div><small>${esc(p.category)}</small><a href="#item/${p.id}">${esc(p.name)}</a><small>${price(p.price)} each</small>
+ <div class="stepper"><button data-dec="${p.id}" aria-label="Decrease quantity" ${q===1?'disabled':''}>−</button> ${q} <button data-inc="${p.id}" aria-label="Increase quantity" ${q===999?'disabled':''}>+</button><button data-remove="${p.id}">Remove</button></div></div><b>${price(p.price*q)}</b></div>`).join('')}</section>
+ ${summaryBox(list,link('checkout','Checkout','btn'),false)}</div>`}
+ </div>`
+}
+function summaryBox(list,action,showRows=true){
+ return `<aside class="summary"><h2>Order summary</h2>
+ ${showRows?list.map(({product:p,qty:q})=>`<div class="row mini">${photo(p.image)}<span>${esc(p.name)}<br>Qty ${q}</span><b>${price(p.price*q)}</b></div>`).join(''):''}
+ <div class="row spec">Subtotal <b>${price(subtotal(list))}</b></div>
+ <div class="row spec">Shipping & tax <span>To be confirmed</span></div>
+ <h3 class="row">Estimated total <b>${price(subtotal(list))} USD</b></h3>
+ <p>Baytak will email you the final total and delivery estimate. No payment is taken here.</p>${action}</aside>`
+}
+function checkout(id,q){
+ const product=find(id)
+ const list=id?(product?[{product,qty:Math.min(999,Math.max(1,parseInt(q)||1))}]:[]):items()
+ if(!list.length){main.innerHTML='<div class="wrap block shopping"><h1>No items to check out</h1>'+link('shop','Shop products','btn')+'</div>';return}
+ const fields=[['Full name','name','name'],['Email','email','email','email'],['Phone (optional)','phone','tel','tel'],['Country or region','country','country-name'],['Street address','address','address-line1'],['Apartment or suite (optional)','unit','address-line2'],['City','city','address-level2'],['State or province (optional)','state','address-level1'],['Postal code (if used)','zip','postal-code']]
+ main.innerHTML=`<div class="wrap block shopping"><a href="${id?'#item/'+id:'#cart'}">← Back to ${id?'product':'cart'}</a>
+ <h1>Checkout</h1><div class="columns"><form id="delivery"><h2>Delivery details</h2><div class="fields">
+ ${fields.map(([label,k,autofill,type])=>`<label>${label}<input type="${type||'text'}" name="${k}" autocomplete="${autofill}" maxlength="100" ${label.includes('(')?'':'required pattern=".*\\S.*"'}></label>`).join('')}
+ <label class="wide">Order notes (optional)<textarea name="notes" maxlength="300" placeholder="Size, color or delivery instructions"></textarea></label></div>
+ <p class="fine">Your details stay on this page until you share them by email. Never include card or banking details.</p>
+ </form>${summaryBox(list,'<button type="submit" form="delivery" class="btn">Review order '+icon('arrow')+'</button>')}</div></div>`
+ $('#delivery').onsubmit=e=>{
+   e.preventDefault()
+   const data=Object.fromEntries(new FormData(e.target))
+   const request=orderRequest(list,data)
+   panel('Review your order',`<p>Send this order to <strong>${salesEmail}</strong> in your email app. You still need to press Send there. Your order is pending until Baytak confirms it.</p>
+   <textarea id="draft" readonly aria-label="Order details">${esc(request.body)}</textarea>
+   ${request.link.length<1900?`<a href="${esc(request.link)}" class="btn">Open email to place order</a>`:'<p>Copy this order into a new email to Baytak.</p>'}
+   <button class="continue" data-copy>Copy order details</button><button class="continue" data-close>Edit delivery details</button>`)
+ }
+}
+
 function route(){
  modal.close()
  let [key,arg]=location.hash.slice(1).split('/')
  let query='';try{query=decodeURIComponent(arg||'')}catch{}
  $('#search input').value=key==='search'?query:''
- if(key==='item'&&find(arg))detail(find(arg))
+ if(key==='cart')basket()
+ else if(key==='checkout')checkout(arg,location.hash.split('/')[2])
+ else if(key==='item'&&find(arg))detail(find(arg))
  else if(key==='cat'&&/^\d+$/.test(arg)&&cats[arg])listing(cats[arg].name,products.filter(p=>p.category===cats[arg].name))
  else if(key==='search')listing('Results for “'+query+'”',products.filter(p=>query.toLowerCase().split(/\s+/).every(word=>[p.name,p.description,p.category,p.id].join(' ').toLowerCase().includes(word))))
  else if(key==='saved')listing('Wishlist',products.filter(p=>saved.includes(p.id)))
@@ -144,7 +199,7 @@ function route(){
 
  document.getElementById(key)?.scrollIntoView()
  }
- if(['help','contact','dropship','story'].includes(key))document.getElementById(key)?.scrollIntoView()
+ if(['help','contact','delivery-info','story'].includes(key))document.getElementById(key)?.scrollIntoView()
 }
 window.onhashchange=route
 // Keep a single category bar outside the short masthead so it can stick across the whole page.
@@ -185,7 +240,7 @@ function refreshBar(){
  const [key,id]=location.hash.slice(1).split('/')
  let hash=location.hash||'#home'
  if($('#departments')){
-   const section=Array.from(document.querySelectorAll('.department,#dropship,#help,#contact')).filter(el=>el.getBoundingClientRect().top<=100).pop()
+   const section=Array.from(document.querySelectorAll('.department,#delivery-info,#help,#contact')).filter(el=>el.getBoundingClientRect().top<=100).pop()
    hash=section?'#'+section.id:'#home'
  }else if(key==='cat')hash='#dept-'+id
  else if(key==='item'&&find(id))hash='#dept-'+cats.findIndex(c=>c.name===find(id).category)
@@ -213,24 +268,6 @@ function panel(title,body,cls=''){
  modal.showModal()
 }
 modal.onclose=()=>{if(!modal.open)modal.innerHTML=''}
-function basket(){
- const list=items()
- panel('Your cart',!list.length?'<p>Your cart is empty.</p>'+link('shop','Start shopping','btn'):list.map(({product:p,qty:q})=>`<div class="item">${photo(p.image)}<div><a href="#item/${p.id}">${esc(p.name)}</a><div><button aria-label="Decrease" data-dec="${p.id}">−</button> ${q} <button aria-label="Increase" data-inc="${p.id}">+</button><button data-remove="${p.id}">Remove</button></div></div><b>${price(p.price*q)}</b></div>`).join('')+`
- <h3 class="row">Estimated subtotal <span>${price(list.reduce((s,i)=>s+i.qty*i.product.price,0))}</span></h3>
- <p>USD, before tax and delivery. Prices and availability require confirmation. No payment is taken here.</p>
- <button class="btn" data-request>Prepare order request ${icon('arrow')}</button><button class="continue" data-close>Continue shopping</button>`,'drawer')
-}
-function prepare(){
- panel('Order request',`<form id="request"><label>Order type<select name="mode"><option>Personal order</option><option>Dropshipping</option></select></label>
- <label>Destination<input name="place" placeholder="Country and postal code" required pattern=".*\\S.*" maxlength="90"></label>
- <label>Notes (optional)<textarea name="notes" maxlength="350" placeholder="Sizes, colors or packaging questions"></textarea></label>
- <p>Leave out payment details and customer names. You’ll review the email before sending.</p><button class="btn">Review request</button></form><button class="continue" data-cart>Back to cart</button>`)
- $('#request').onsubmit=e=>{
- e.preventDefault()
- const data=new FormData(e.target),r=orderRequest(items(),data.get('mode'),data.get('place'),data.get('notes'))
- panel('Review your request',`<p>Send this message to ${salesEmail} using your email app. Nothing has been sent yet.</p><textarea id="draft" readonly aria-label="Order details">${esc(r.body)}</textarea><a class="btn" href="${esc(r.link)}">Open email app</a><button class="continue" data-copy>Copy details</button><button class="continue" data-cart>Back to cart</button>`)
- }
-}
 function video(){
  try{
  const u=new URL(store.videoUrl)
@@ -255,7 +292,7 @@ document.addEventListener('click',async e=>{
  if(!b){if(e.target===modal&&!e.target.closest('button')&&(e.clientX<modal.getBoundingClientRect().left||e.clientY<modal.getBoundingClientRect().top||e.clientX>modal.getBoundingClientRect().right||e.clientY>modal.getBoundingClientRect().bottom))modal.close();return}
  const d=b.dataset
  if('close'in d)modal.close()
- if('menu'in d)panel('Explore Baytak','<div class="links"><a href="#shop">Shop all</a>'+categoryLinks()+'<a href="#new">New arrivals</a><a href="#picks">Top picks</a><a href="#budget">Under $10</a><a href="#dropship">Dropshipping</a><a href="#contact">Contact us</a></div>','drawer menu')
+ if('menu'in d)panel('Explore Baytak','<div class="links"><a href="#shop">Shop all</a>'+categoryLinks()+'<a href="#new">New arrivals</a><a href="#picks">Top picks</a><a href="#budget">Under $10</a><a href="#delivery-info">Delivery</a><a href="#contact">Contact us</a></div>','drawer menu')
  if(d.slide){slide=(slide+Number(d.slide)+slides.length)%slides.length;hero()}
  if(d.save){
  const exists=saved.includes(d.save)
@@ -264,21 +301,23 @@ document.addEventListener('click',async e=>{
 
  sync();note(exists?'Removed from wishlist':'Saved to wishlist')
  }
- if(d.add){
- const qty=b.closest('.buy')?$('#qty'):null
- if(qty&&(!qty.reportValidity()||!qty.value))return
- cart[d.add]=Math.min(999,(cart[d.add]||0)+Number(qty?.value||1));sync();note('Added to cart')
+ if(d.add||d.now){
+ const qty=b.closest('.info')?$('#qty'):null
+ if(qty&&!qty.reportValidity())return
+ const q=Number(qty?.value||1)
+ if(d.now){location.hash='checkout/'+d.now+'/'+q;return}
+ cart[d.add]=Math.min(999,(cart[d.add]||0)+q);sync();note('Added to cart')
  }
  if(d.inc||d.dec||d.remove){
  const id=d.inc||d.dec||d.remove
  cart[id]=d.remove?0:Math.min(999,cart[id]+(d.inc?1:-1));sync();basket()
  }
- if('set'in d){travel.forEach(p=>cart[p.id]=Math.min(999,(cart[p.id]||0)+1));sync();basket()}
- if('cart'in d)basket()
- if('request'in d)prepare()
+ if('set'in d){travel.forEach(p=>cart[p.id]=Math.min(999,(cart[p.id]||0)+1));sync();location.hash="cart"}
+ if('cart'in d)location.hash='cart'
+ 
  if('copy'in d){$('#draft').select();try{await navigator.clipboard.writeText($('#draft').value);b.textContent='Copied'}catch{b.textContent=document.execCommand('copy')?'Copied':'Select and copy the text above'}}
  if('video'in d)video()
- if('info'in d)panel('Privacy & terms','<p>Your wishlist and cart are saved in this browser. Clear site data to remove them. A video provider may receive connection data when you play a video.</p><p>Requests are sent through your own email app. Only send details needed for a quote. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
+ if('info'in d)panel('Privacy & terms','<p>Your wishlist and cart are saved in this browser. Clear site data to remove them. A video provider may receive connection data when you play a video.</p><p>Requests are sent through your own email app. Only share the details needed for your order. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
 })
 route()
 

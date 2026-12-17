@@ -70,7 +70,13 @@ const products = [
     "price": 49,
     "image": "assets/750-0.jpg",
     "description": "Soft ear cushions and a bold blue finish for your desk or daily commute.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "gallery/ff2-0.jpg",
+      "gallery/ff2-1.jpg",
+      "gallery/ff2-2.jpg",
+      "gallery/ff2-3.jpg"
+    ]
   },
   {
     "id": "B101",
@@ -79,7 +85,13 @@ const products = [
     "price": 39,
     "image": "assets/750-1.jpg",
     "description": "Orange knit uppers with a contrasting white sole. Include your usual shoe size in the request.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "gallery/c26-0.jpg",
+      "gallery/c26-1.jpg",
+      "gallery/c26-2.jpg",
+      "gallery/c26-3.jpg"
+    ]
   },
   {
     "id": "B102",
@@ -88,7 +100,13 @@ const products = [
     "price": 34,
     "image": "assets/750-2.jpg",
     "description": "A roomy day bag with a flap top and front pockets for your smaller essentials.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "gallery/492-0.jpg",
+      "gallery/492-1.jpg",
+      "gallery/492-2.jpg",
+      "gallery/492-3.jpg"
+    ]
   },
   {
     "id": "B103",
@@ -97,7 +115,13 @@ const products = [
     "price": 18,
     "image": "assets/750-3.jpg",
     "description": "A neutral finish and carry handle for the trip from desk to gym.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "B104",
@@ -106,7 +130,13 @@ const products = [
     "price": 15,
     "image": "assets/750-4.jpg",
     "description": "A deep black frame with dark lenses and a gently angled silhouette.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "B105",
@@ -115,7 +145,13 @@ const products = [
     "price": 12,
     "image": "assets/750-5.jpg",
     "description": "A rounded handle and soft green glaze for your morning coffee.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "B106",
@@ -124,7 +160,13 @@ const products = [
     "price": 8,
     "image": "assets/750-6.jpg",
     "description": "A refillable pump bottle for lotion or hand soap. Supplied empty.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "B108",
@@ -133,7 +175,13 @@ const products = [
     "price": 45,
     "image": "assets/750-8.jpg",
     "description": "A dark rectangular display with a matching strap. Ask about phone compatibility before ordering.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "B109",
@@ -142,7 +190,13 @@ const products = [
     "price": 14,
     "image": "assets/750-9.jpg",
     "description": "A simple shoulder tote for errands, books and market days.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "B110",
@@ -151,7 +205,13 @@ const products = [
     "price": 23,
     "image": "assets/750-10.jpg",
     "description": "A textured, roll-up surface for stretching and floor exercises.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "B111",
@@ -160,7 +220,13 @@ const products = [
     "price": 32,
     "image": "assets/750-11.jpg",
     "description": "A rounded yellow shade for a warm pool of light. Confirm plug type for your destination.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "gallery/5dc-0.jpg",
+      "gallery/5dc-1.jpg",
+      "gallery/5dc-2.jpg",
+      "gallery/5dc-3.jpg"
+    ]
   },
   {
     "id": "B112",
@@ -169,7 +235,13 @@ const products = [
     "price": 29,
     "image": "assets/750-12.jpg",
     "description": "Compact earbuds with a matching white charging case.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "B115",
@@ -178,7 +250,13 @@ const products = [
     "price": 24,
     "image": "assets/750-15.jpg",
     "description": "A compact blue speaker with a woven finish and carry loop.",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4464",
@@ -192,7 +270,13 @@ const products = [
       "Dimensions": "Approx. 20 × 8 × 5 cm",
       "Colour": "Random colour",
       "Use": "Stationery storage"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4459",
@@ -206,7 +290,13 @@ const products = [
       "Binding": "Spiral bound",
       "Pages": "Ruled pages",
       "Colour": "Random colour"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4454",
@@ -220,7 +310,13 @@ const products = [
       "Grade": "HB",
       "Material": "Wood",
       "Use": "Writing and drawing"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4450",
@@ -234,7 +330,13 @@ const products = [
       "Material": "Nylon",
       "Colour": "Blue",
       "Fastener": "Swivel hook"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4444",
@@ -248,7 +350,13 @@ const products = [
       "Material": "PVC",
       "Colour": "Transparent",
       "Use": "ID cards and badges"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4439",
@@ -261,7 +369,13 @@ const products = [
       "Pack size": "2 pieces",
       "Material": "Plastic",
       "Colour": "Random colours"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4433",
@@ -275,7 +389,13 @@ const products = [
       "Colour": "Brown",
       "Closure": "Zip",
       "Features": "Card slots and coin pocket"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4428",
@@ -289,7 +409,13 @@ const products = [
       "Material": "ABS handle and plastic bristles",
       "Use": "Wet or dry hair",
       "Functions": "Detangling, brushing and scalp massage"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4368",
@@ -302,7 +428,13 @@ const products = [
       "Handle": "Long handle",
       "Use": "Cups and bottles",
       "Design": "Rotating brush head"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4363",
@@ -315,7 +447,13 @@ const products = [
       "Pack size": "10 pieces",
       "Material": "Soft foam",
       "Use": "Heatless styling"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4358",
@@ -327,7 +465,13 @@ const products = [
     "specs": {
       "Pack size": "8 templates",
       "Use": "Eyebrow shaping and makeup"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4353",
@@ -340,7 +484,13 @@ const products = [
       "Material": "Flexible plastic",
       "Length": "Extra long",
       "Use": "Shoe dressing aid"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4348",
@@ -352,7 +502,13 @@ const products = [
     "specs": {
       "Material": "Plastic",
       "Use": "Kitchen and pantry storage"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4343",
@@ -364,7 +520,13 @@ const products = [
     "specs": {
       "Includes": "Toothbrush, storage box and rinse cup",
       "Use": "Travel and daily oral care"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4338",
@@ -377,7 +539,13 @@ const products = [
       "Material": "Soft fabric",
       "Colour": "Random colours",
       "Use": "Cleansing and makeup"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4333",
@@ -390,7 +558,13 @@ const products = [
       "Pack size": "50 pieces",
       "Shape": "Round",
       "Use": "Face and eye makeup removal"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4328",
@@ -402,7 +576,13 @@ const products = [
     "specs": {
       "Material": "Heat-resistant plastic",
       "Use": "Chopping and mashing"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4323",
@@ -415,7 +595,13 @@ const products = [
       "Material": "Fleece",
       "Care": "Machine washable",
       "Colour": "Random colours"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4318",
@@ -427,7 +613,13 @@ const products = [
     "specs": {
       "Use": "Bathroom storage",
       "Fit": "Shower door"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "4313",
@@ -440,7 +632,13 @@ const products = [
       "Shape": "Carrot",
       "Feature": "Tassel",
       "Use": "Interactive pet play"
-    }
+    },
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT201",
@@ -449,7 +647,13 @@ const products = [
     "price": 16,
     "description": "A long spout reaches between leaves on crowded plant shelves.",
     "image": "assets/853-0.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT202",
@@ -458,7 +662,13 @@ const products = [
     "price": 8,
     "description": "A pair of soft green gloves with ribbed cuffs for potting and planting.",
     "image": "assets/853-1.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT203",
@@ -467,7 +677,13 @@ const products = [
     "price": 12,
     "description": "A compact rosette in a speckled sage planter. Confirm plant type before ordering.",
     "image": "assets/853-2.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT204",
@@ -476,7 +692,13 @@ const products = [
     "price": 9,
     "description": "A narrow scoop with a wood handle for transplanting seedlings.",
     "image": "assets/853-3.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT205",
@@ -485,7 +707,13 @@ const products = [
     "price": 19,
     "description": "A bright yellow hanging house with a round entrance and natural wood roof.",
     "image": "assets/853-4.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT206",
@@ -494,7 +722,13 @@ const products = [
     "price": 28,
     "description": "A warm accent for a covered patio. Confirm power source and outdoor rating.",
     "image": "assets/853-5.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT207",
@@ -503,7 +737,13 @@ const products = [
     "price": 18,
     "description": "Three graduated sizes for herbs and houseplants.",
     "image": "assets/853-6.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT208",
@@ -512,7 +752,13 @@ const products = [
     "price": 25,
     "description": "A green garden hose with brass-tone ends. Confirm length and connector size.",
     "image": "assets/853-7.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT209",
@@ -521,7 +767,13 @@ const products = [
     "price": 14,
     "description": "A bright yellow toy truck with chunky black wheels.",
     "image": "assets/853-8.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT210",
@@ -530,7 +782,13 @@ const products = [
     "price": 16,
     "description": "Colored rings stack around a central wooden peg.",
     "image": "assets/853-9.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT211",
@@ -539,7 +797,13 @@ const products = [
     "price": 19,
     "description": "A seated brown plush bear with a soft muzzle and contrasting paws.",
     "image": "assets/853-10.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT212",
@@ -548,7 +812,13 @@ const products = [
     "price": 21,
     "description": "A colorful engine and two small carriages for imaginative play.",
     "image": "assets/853-11.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT213",
@@ -557,7 +827,13 @@ const products = [
     "price": 15,
     "description": "A black and white panel design for the park or yard. Ask about ball size.",
     "image": "assets/853-12.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT214",
@@ -566,7 +842,13 @@ const products = [
     "price": 18,
     "description": "Mix arches, cubes and triangles to build little towns.",
     "image": "assets/853-13.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT215",
@@ -575,7 +857,13 @@ const products = [
     "price": 17,
     "description": "A pink plush rabbit with long floppy ears.",
     "image": "assets/853-14.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT216",
@@ -584,7 +872,13 @@ const products = [
     "price": 11,
     "description": "A miniature open-wheel racer with a white center stripe.",
     "image": "assets/853-15.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT217",
@@ -593,7 +887,13 @@ const products = [
     "price": 9,
     "description": "Folded blue cloths for wiping glass and interior surfaces.",
     "image": "assets/0ef-0.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT218",
@@ -602,7 +902,13 @@ const products = [
     "price": 16,
     "description": "An adjustable phone cradle with a suction base. Check your phone width.",
     "image": "assets/0ef-1.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT219",
@@ -611,7 +917,13 @@ const products = [
     "price": 15,
     "description": "A contoured black cushion with a perforated center panel.",
     "image": "assets/0ef-2.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT220",
@@ -620,7 +932,13 @@ const products = [
     "price": 29,
     "description": "Divided compartments keep shopping bags and travel gear together.",
     "image": "assets/0ef-3.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT221",
@@ -629,7 +947,13 @@ const products = [
     "price": 18,
     "description": "Black textured trim with stitched edges. Confirm wheel diameter.",
     "image": "assets/0ef-4.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT222",
@@ -638,7 +962,13 @@ const products = [
     "price": 8,
     "description": "A chenille-style mitt with a gathered wrist cuff.",
     "image": "assets/0ef-5.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT223",
@@ -647,7 +977,13 @@ const products = [
     "price": 12,
     "description": "Two USB ports in a compact socket adapter. Confirm output before ordering.",
     "image": "assets/0ef-6.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT224",
@@ -656,7 +992,13 @@ const products = [
     "price": 39,
     "description": "A compact cleaner with a narrow nozzle for seat gaps and footwells.",
     "image": "assets/0ef-7.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT225",
@@ -665,7 +1007,13 @@ const products = [
     "price": 14,
     "description": "Rounded hoop earrings with a polished finish.",
     "image": "assets/0ef-8.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT226",
@@ -674,7 +1022,13 @@ const products = [
     "price": 19,
     "description": "A small heart on a fine gold-tone chain.",
     "image": "assets/0ef-9.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT227",
@@ -683,7 +1037,13 @@ const products = [
     "price": 17,
     "description": "A classic linked bracelet with a clasp closure.",
     "image": "assets/0ef-10.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT228",
@@ -692,7 +1052,13 @@ const products = [
     "price": 9,
     "description": "A pair of round ivory studs with a soft sheen.",
     "image": "assets/0ef-11.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT229",
@@ -701,7 +1067,13 @@ const products = [
     "price": 12,
     "description": "A textured gold-tone band. Include your ring size in the request.",
     "image": "assets/0ef-12.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT230",
@@ -710,7 +1082,13 @@ const products = [
     "price": 16,
     "description": "A blush zip case with lined slots and necklace hooks.",
     "image": "assets/0ef-13.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT231",
@@ -719,7 +1097,13 @@ const products = [
     "price": 34,
     "description": "An analog face paired with a fine mesh strap.",
     "image": "assets/0ef-14.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT232",
@@ -728,7 +1112,13 @@ const products = [
     "price": 13,
     "description": "Blue enamel-style wings edged in a gold-tone finish.",
     "image": "assets/0ef-15.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT233",
@@ -737,7 +1127,13 @@ const products = [
     "price": 79,
     "description": "An orange hard shell with a telescoping handle. Verify dimensions with your carrier.",
     "image": "assets/998-0.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT234",
@@ -746,7 +1142,13 @@ const products = [
     "price": 17,
     "description": "A U-shaped neck cushion for long journeys.",
     "image": "assets/998-1.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT235",
@@ -755,7 +1157,13 @@ const products = [
     "price": 12,
     "description": "A slim travel document sleeve with stitched edging.",
     "image": "assets/998-2.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT236",
@@ -764,7 +1172,13 @@ const products = [
     "price": 22,
     "description": "A nested set of zip organizers to separate clothing and accessories.",
     "image": "assets/998-3.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT237",
@@ -773,7 +1187,13 @@ const products = [
     "price": 15,
     "description": "A structured zip bag for grooming items and travel bottles.",
     "image": "assets/998-4.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT238",
@@ -782,7 +1202,13 @@ const products = [
     "price": 9,
     "description": "A smooth eye mask with a gathered strap.",
     "image": "assets/998-5.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT239",
@@ -791,7 +1217,13 @@ const products = [
     "price": 7,
     "description": "A stitched tag with a buckle strap for a bag handle.",
     "image": "assets/998-6.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT240",
@@ -800,7 +1232,13 @@ const products = [
     "price": 14,
     "description": "A folding umbrella with a matching cover and wrist loop.",
     "image": "assets/998-7.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT241",
@@ -809,7 +1247,13 @@ const products = [
     "price": 25,
     "description": "A rounded vase with vertical ridges and a narrow neck.",
     "image": "assets/998-8.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT242",
@@ -818,7 +1262,13 @@ const products = [
     "price": 19,
     "description": "A square green cushion with a woven texture.",
     "image": "assets/998-9.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT243",
@@ -827,7 +1277,13 @@ const products = [
     "price": 15,
     "description": "A natural-tone frame for a favorite print. Confirm opening dimensions.",
     "image": "assets/998-10.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT244",
@@ -836,7 +1292,13 @@ const products = [
     "price": 14,
     "description": "A poured candle in a warm amber vessel. Ask about fragrance options.",
     "image": "assets/998-11.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT245",
@@ -845,7 +1307,13 @@ const products = [
     "price": 36,
     "description": "A chunky cream blanket with a fringed edge.",
     "image": "assets/998-12.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT246",
@@ -854,7 +1322,13 @@ const products = [
     "price": 24,
     "description": "A rectangular woven basket with inset handles for open shelving.",
     "image": "assets/998-13.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT247",
@@ -863,7 +1337,13 @@ const products = [
     "price": 27,
     "description": "Slim hour markers on a white face with a gold-tone rim.",
     "image": "assets/998-14.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT248",
@@ -872,7 +1352,13 @@ const products = [
     "price": 23,
     "description": "A freestanding round mirror with a slim metal frame.",
     "image": "assets/998-15.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT249",
@@ -881,7 +1367,13 @@ const products = [
     "price": 13,
     "description": "A hinged paint box with twelve colors and a mixing lid.",
     "image": "assets/e1e-0.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT250",
@@ -890,7 +1382,13 @@ const products = [
     "price": 11,
     "description": "A mix of pointed and flat brushes for detailed work and broad strokes.",
     "image": "assets/e1e-1.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT251",
@@ -899,7 +1397,13 @@ const products = [
     "price": 15,
     "description": "A mix of bright yarn colors for small craft projects.",
     "image": "assets/e1e-2.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT252",
@@ -908,7 +1412,13 @@ const products = [
     "price": 12,
     "description": "A cloth-look cover with an elastic closure for sketches on the go.",
     "image": "assets/e1e-3.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT253",
@@ -917,7 +1427,13 @@ const products = [
     "price": 8,
     "description": "Decorative tape rolls for journals and gift wrapping.",
     "image": "assets/e1e-4.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT254",
@@ -926,7 +1442,13 @@ const products = [
     "price": 16,
     "description": "A botanical motif framed in a wooden hoop.",
     "image": "assets/e1e-5.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT255",
@@ -935,7 +1457,13 @@ const products = [
     "price": 7,
     "description": "A stack of colorful squares for paper folding.",
     "image": "assets/e1e-6.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT256",
@@ -944,7 +1472,13 @@ const products = [
     "price": 9,
     "description": "A rainbow selection of felt tips for drawing and lettering.",
     "image": "assets/e1e-7.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT257",
@@ -953,7 +1487,13 @@ const products = [
     "price": 12,
     "description": "A round glazed bowl for food or water.",
     "image": "assets/e1e-8.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT258",
@@ -962,7 +1502,13 @@ const products = [
     "price": 14,
     "description": "A woven lead with a loop handle and metal clip.",
     "image": "assets/e1e-9.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT259",
@@ -971,7 +1517,13 @@ const products = [
     "price": 27,
     "description": "A wrapped vertical post with a dangling play ball and carpeted base.",
     "image": "assets/e1e-10.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT260",
@@ -980,7 +1532,13 @@ const products = [
     "price": 24,
     "description": "Two hexagonal hand weights. Confirm weight per dumbbell before ordering.",
     "image": "assets/e1e-11.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT261",
@@ -989,7 +1547,13 @@ const products = [
     "price": 16,
     "description": "A compact black mouse with a central scroll wheel.",
     "image": "assets/e1e-12.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT262",
@@ -998,7 +1562,13 @@ const products = [
     "price": 29,
     "description": "A white space-saving keyboard. Ask about layout and connection type.",
     "image": "assets/e1e-13.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT263",
@@ -1007,7 +1577,13 @@ const products = [
     "price": 26,
     "description": "A slim backup battery. Confirm capacity, ports and shipping availability.",
     "image": "assets/e1e-14.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   },
   {
     "id": "BT264",
@@ -1016,6 +1592,12 @@ const products = [
     "price": 11,
     "description": "A folding desktop cradle for hands-free viewing.",
     "image": "assets/e1e-15.jpg",
-    "sample": true
+    "sample": true,
+    "images": [
+      "",
+      "",
+      "",
+      ""
+    ]
   }
 ];

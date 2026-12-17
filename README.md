@@ -1,20 +1,28 @@
 # Baytak Commerce Group
 
-Extract the archive and open index.html in a modern browser. To publish, serve the folder on an HTTPS static host. No build or server application is required. Page links use URL fragments.
+Open index.html directly or serve the project root as a static site. There is no npm installation or build. Use the full archive for a fresh setup. For an existing Baytak 97-product site, merge the update archive into the folder containing index.html, including gallery/. Preserve assets/ and .git/.
 
-## Before launching
+## Shopping
 
-The 20 original products retain their IDs. Their original GBP numbers have been reused as illustrative USD prices without exchange conversion. The 77 added entries have sample set to true. Verify all prices, supplier stock, shipping routes, return terms, product descriptions and images before taking orders. Five AVIF files came from the supplied project. The JPGs are generated illustrations. Replace them with approved supplier photographs. The contact email is accont.usa@baytakgroup.com as supplied.
+The customer buys from Baytak. Buy Now opens checkout with just the selected item. Cart checkout includes the entire local cart. Cart and wishlist are stored in this browser. The cart page is index.html#cart and the checkout page is index.html#checkout. Checkout requires an item.
 
-## Change images and video
+The order form validates delivery details, prepares an email and supports copying the order. The customer must send it. No order is recorded on a server and no payment is collected. Confirm availability, final costs and terms with the customer before manually arranging fulfillment. Never request payment credentials in email.
 
-At the top of catalog.js, set videoUrl to a public HTTPS YouTube watch or share link, public Vimeo link or direct browser-playable MP4/WebM URL. Change videoTitle and videoPoster alongside it. When the URL is empty, the dropshipping section shows a packing photo. Set videoUrl to turn that photo into a play button. The player loads after a click. Test the video on your deployed domain because providers can restrict embedding or local playback.
+## Product photos
 
-Use a wide hero photo (about 2.5 to 1, with empty space on the left) and square category and product photos. The hero, category image, videoPoster and product image fields accept relative file paths or HTTPS URLs. For a simple swap, replace a file in assets with one of the same name and format. Keep unique alphanumeric IDs. The homepage collections use IDs and category order in shop.js. The home page automatically lists all products under their assigned category. Update those references when replacing products or rearranging categories.
+Open catalog.js in a text editor. Find a product by its unique id. Keep image as the main image and put up to four more paths in images. Empty entries are skipped. Example for a single product with five views
 
-## Order integration
+```json
+"image": "assets/750-0.jpg",
+"images": ["gallery/ff2-0.jpg", "gallery/ff2-1.jpg", "gallery/ff2-2.jpg", "gallery/ff2-3.jpg"]
+```
 
-orders.js formats a draft for the shopper's email app. Copying the draft is also supported. There is no order database, live inventory, payment collection, or automatic dispatch. The wishlist and cart use local browser storage where available.
+Use your own HTTPS image links or copy matching files into gallery/ and use their paths. Match case exactly. To use only four photos, leave the last entry empty. Use unique filenames and square images. The supplied B100, B101, B102 and B111 galleries illustrate the feature. Other items start with a single photo.
 
-For your later integration, load catalog data before the first route() call in shop.js. Connect prepare() to your checkout service and replace the email review step. Send product IDs, quantities, order type and destination. Validate availability, calculate prices, shipping and taxes on your server, then return a reference and checkout link. Keep supplier credentials and payment secrets on the server. Clear the cart only after confirmation. Update the site’s privacy and order text to match your actual services.
+## Video
 
+Set videoUrl near the top of catalog.js to a public HTTPS YouTube, Vimeo or direct MP4/WebM link. The delivery section shows videoPoster until configured. Video loads after a click. Check the provider allows embedding.
+
+## Backend integration
+
+Connect checkout in shop.js and the handoff in orders.js to your service. Calculate totals from trusted product IDs and quantities on the server, validate stock and shipping, return a confirmed order ID, and integrate hosted payments. Keep credentials out of the frontend. Update checkout copy to match actual processing. Revisit privacy, shipping, taxes and returns before launch.
