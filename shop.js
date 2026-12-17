@@ -1,4 +1,63 @@
-const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog'), cats=store.categories;
+launchBaytak(function(products,region,openRegions,geo){
+const $=s=>document.querySelector(s), main=$('main'), modal=$('#panel');
+const uk=region.code==='GB',salesEmail=region.email,code=region.code
+const only='Available for orders in the '+region.label+' only.'
+const currency=new Intl.NumberFormat(region.locale,{style:'currency',currency:region.currency})
+const fmtPrice=n=>currency.format(n)
+const budgetText='Under '+region.symbol+'10'
+const keyFor=k=>'baytak-'+code+'-'+k
+const domestic=()=>geo===code
+const notice=document.querySelector('#marketNotice')
+function helpText(){
+ if(geo==='pending')return 'Checking your location before checkout…'
+ if(geo==null)return 'Location could not be verified. You can browse, but checkout is unavailable.'
+ return only+' Your current location is outside this store’s delivery area.'
+}
+function refreshGeo(country){
+ geo=country
+ notice.hidden=domestic()
+ notice.querySelector('span').textContent=helpText()
+ document.querySelectorAll('[data-now],[data-add],[data-set]').forEach(b=>{
+ b.setAttribute('aria-disabled',String(!domestic()))
+ b.title=domestic()?'':helpText()
+ })
+ if(!domestic()&&document.querySelector('#draft'))modal.close()
+ if(location.hash.startsWith('#checkout')&&!document.querySelector('#delivery'))route()
+ if(location.hash.startsWith('#checkout')&&!domestic()&&document.querySelector('#delivery'))route()
+}
+function wrongStore(){
+ main.innerHTML=`<div class="wrap block shopping"><div class="kicker">Baytak ${region.label}</div><h1>Item unavailable</h1><p>This product is not available in the ${region.label} store.</p><button class="btn" data-switch>Change store</button> &nbsp; ${link('shop','Shop local products')}</div>`
+}
+function locked(){
+ main.innerHTML=`<div class="wrap block shopping"><div class="kicker">Baytak ${region.label}</div><h1>${geo==='pending'?'Checking location':'Checkout unavailable'}</h1><p>${helpText()}</p><button class="btn" data-switch>Choose a store</button> &nbsp; ${link('shop','Keep browsing')}</div>`
+}
+function actionBlocked(){
+ panel('Shopping in the '+region.label+' store','<p>'+helpText()+'</p><button class="btn" data-switch>Choose a store</button><button class="continue" data-close>Keep browsing</button>')
+}
+function localText(s){
+ if(!uk)return s.replace(/colour/gi,m=>m[0]==='C'?'Color':'color')
+ return s.replace(/color/gi,m=>m[0]==='C'?'Colour':'colour').replace(/jewelry/gi,m=>m[0]==='J'?'Jewellery':'jewellery').replace(/organizer/gi,m=>m[0]==='O'?'Organiser':'organiser').replace(/Sneakers/g,'Trainers').replace(/Soccer Ball/g,'Football').replace(/\bGray\b/g,'Grey')
+}
+const localCat=s=>localText(s)
+for(const p of products){
+ p.name=localText(p.name)
+ p.description=localText(p.description)
+ p.category=localCat(p.category)
+ p.specs=Object.fromEntries(Object.entries(p.specs||{}).map(([k,v])=>[localText(k),localText(String(v))]))
+}
+const cats=store.categories.map(c=>({...c,name:localCat(c.name)}))
+const travel=(uk?['B104','BT234','BT236','4433']:['B102','B103','BT239','BT237']).map(id=>products.find(p=>p.id===id)).filter(Boolean)
+const weekends=products.filter(p=>[2,4,11].includes(cats.findIndex(c=>c.name===p.category)))
+const galleryPick=(i)=>products.find(p=>p.category===cats[i].name)
+const lifestyle=p=>p?.images?.filter(Boolean).at(-1)||p?.image
+for(let i=0;i<cats.length;i++){
+ const p=galleryPick(i)
+ if(p&&(uk||i>=7))cats[i].image=lifestyle(p)
+}
+const available=i=>Boolean(galleryPick(i))
+const usStates='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
+
+
 const paths={
 truck:'M2 5h12v12H8M4 17H2V5m12 4h4l4 5v3h-2m-4 0h-2M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
 world:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20',
@@ -12,15 +71,15 @@ arrow:'M3 12h17m-7-7 7 7-7 7',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',plus:'M
 const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
 document.querySelectorAll('[data-icon]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.icon)));
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const price=n=>'$'+n.toFixed(2),find=id=>products.find(p=>p.id===id)
-function read(k,d){try{return JSON.parse(localStorage.getItem('baytak-'+k))||d}catch{return d}}
+const price=fmtPrice,find=id=>products.find(p=>p.id===id)
+function read(k,d){try{return JSON.parse(localStorage.getItem(keyFor(k)))||d}catch{return d}}
 let cart=read('cart',{}),saved=read('saved',[]).filter(find),timer,slide=0;
 const items=()=>products.filter(p=>cart[p.id]>0).map(product=>({product,qty:cart[product.id]}))
 function sync(){
  $('#count').textContent=items().reduce((a,b)=>a+b.qty,0)
  if($('#bag-total'))$('#bag-total').textContent=$('#count').textContent
  document.querySelectorAll('[data-save]').forEach(b=>b.setAttribute('aria-pressed',saved.includes(b.dataset.save)))
- try{localStorage.setItem('baytak-cart',JSON.stringify(cart));localStorage.setItem('baytak-saved',JSON.stringify(saved))}catch{}
+ try{localStorage.setItem(keyFor('cart'),JSON.stringify(cart));localStorage.setItem(keyFor('saved'),JSON.stringify(saved))}catch{}
 }
 function note(s){const t=$('#toast');t.textContent=s;clearTimeout(timer);timer=setTimeout(()=>t.textContent='',2300)}
 function photo(src,alt=''){return `<img loading="lazy" src="${esc(src||'mark.svg')}" alt="${esc(alt)}">`}
@@ -31,13 +90,13 @@ const saveBtn=p=>`<button class="heart" data-save="${p.id}" aria-label="Save ${e
 function cards(list){return '<div class="grid">'+list.map(p=>`<article>
 <a href="#item/${p.id}"><div class="pic">${photo(p.image,p.name)}</div><small>${esc(p.category)}</small><h3>${esc(p.name)}</h3></a>
 ${saveBtn(p)}<div class="row"><b>${price(p.price)}</b></div>${actions(p)}</article>`).join('')+'</div>'}
-const picks=['B100','B111','B101','B102','B108','B105','B110','B109'].map(find).filter(Boolean)
+const picks=[0,1,2,4,7,10,11,12].map(galleryPick).filter(Boolean)
 const budget=products.filter(p=>p.price<10)
-const categoryLinks=()=>cats.map((c,i)=>`<a href="#cat/${i}">${esc(c.name)}${icon('right')}</a>`).join('')
+const categoryLinks=()=>cats.map((c,i)=>!available(i)?"":`<a href="#cat/${i}">${esc(c.name)}${icon('right')}</a>`).join('')
 const slides=[
- ['The Baytak edit','Everyday finds.','Better living.','Explore tech, home, fashion and more, all in one place.','shop','Shop all products',store.hero],
+ ['Baytak · '+region.name,'Everyday finds.','Better living.','Explore tech, home, fashion and more, all in one place.','shop','Shop all products',uk?'uk-hero.jpg':store.hero],
  ['Home & kitchen','Small details.','Cozy spaces.','From your first cup of coffee to the last light of the day.','cat/1','Shop home',cats[1].image],
- ['Sports & outdoors','Pack light.','Go further.','Find your next day bag and gear for the journey.','cat/4','Shop outdoors',cats[4].image]]
+ ['Sports & outdoors',uk?'Move more.':'Pack light.','Go further.','Explore everyday gear for an active routine.','cat/4','Shop outdoors',cats[4].image]]
 function hero(){
  const [tag,a,b,desc,url,label,img]=slides[slide]
  $('.hero').className='hero slide'+slide
@@ -46,35 +105,35 @@ function hero(){
 <div class="pager"><button data-slide="-1" aria-label="Previous slide">${icon('left')}</button><button data-slide="1" aria-label="Next slide">${icon('right')}</button>
 0${slide+1}<div class="line"><i style="left:${slide*100/3}%"></i></div><span>03</span></div></div></div>`
 }
-const travel=['B102','B103','4343','4433'].map(find).filter(Boolean)
+
 function shelf(i){
- const c=cats[i],list=products.filter(p=>p.category===c.name)
+ const c=cats[i],list=products.filter(p=>p.category===c.name);if(!list.length)return ""
  return `<section class="wrap block department count-${list.length}" id="dept-${i}"><div class="row heading"><h2>${esc(c.name)} <small>${list.length}</small></h2>${link('cat/'+i,'Shop category')}</div>${cards(list)}</section>`
 }
 function home(){
  const order=[0,12,2,11,4,3,10,1,6,8,7,9,5,13,...cats.map((_,i)=>i).slice(14)]
  main.innerHTML=`<section class="hero" aria-label="Featured collections"></section>
 <section class="wrap block categories" id="departments">${head('Shop by category','shop','All '+products.length+' products')}
-<div class="tiles">${cats.map((c,i)=>`<a href="#dept-${i}">${photo(c.image)}<b>${esc(c.name)}</b></a>`).join('')}</div></section>
+<div class="tiles">${cats.map((c,i)=>!available(i)?"":`<a href="#dept-${i}">${photo(c.image)}<b>${esc(c.name)}</b></a>`).join('')}</div></section>
 ${shelf(0)}${shelf(12)}
-<section class="wrap pair">${[[0,'Sound on.','Shop electronics'],[1,'At home.','Shop home & kitchen']].map(([i,title,action])=>`<a href="#cat/${i}">${photo(cats[i].image)}<div><h2>${title}</h2>${action} ${icon('arrow')}</div></a>`).join('')}</section>
+<section class="wrap pair">${[[0,uk?'Stay connected.':'Sound on.','Shop electronics'],[1,'At home.','Shop home & kitchen']].map(([i,title,action])=>`<a href="#cat/${i}">${photo(cats[i].image)}<div><h2>${title}</h2>${action} ${icon('arrow')}</div></a>`).join('')}</section>
 ${shelf(2)}${shelf(11)}
-<section class="wrap block split feature travel"><div>${photo(cats[4].image,'Green backpack in the mountains')}</div><div><div class="kicker">Shop the set</div><h2>Ready for the road.</h2>
+<section class="wrap block split feature travel"><div>${photo(uk?lifestyle(find('BT236'))||cats[11].image:cats[4].image,'Travel essentials')}</div><div><div class="kicker">Shop the set</div><h2>Ready for the road.</h2>
 <p>Pack a day bag with the little things that make travel easier.</p>
 ${travel.map(p=>`<a class="row spec" href="#item/${p.id}"><span>${esc(p.name)}</span><b>${price(p.price)}</b></a>`).join('')}
 <button class="btn" data-set>Add set to cart · ${price(travel.reduce((a,p)=>a+p.price,0))}</button></div></section>
 ${shelf(4)}<div class="blush">${shelf(3)}</div>${shelf(10)}
-<div class="wrap"><section class="block split feature" id="story"><div>${photo('assets/0ba-8.jpg')}</div><div><div class="kicker">The weekend edit</div><h2>From the studio<br>to the street.</h2><p>Roll up your mat, grab a tote and head out for the day.</p>${link('weekend','Shop the edit','btn')}</div></section>
+<div class="wrap"><section class="block split feature" id="story"><div>${photo(lifestyle(find(uk?'B110':'B109'))||cats[2].image)}</div><div><div class="kicker">The weekend edit</div><h2>From the studio<br>to the street.</h2><p>Make room for a few weekend essentials.</p>${link('weekend','Shop the edit','btn')}</div></section>
 </div>
 ${shelf(1)}${shelf(6)}<div class="tint">${shelf(8)}</div>${shelf(7)}${shelf(9)}${shelf(5)}${shelf(13)}
 ${order.slice(14).map(shelf).join('')}
 <section id="delivery-info"><div class="wrap split block"><div><div class="kicker">Baytak delivery</div><h2>From our store to your door.</h2><p>Shop directly with Baytak. We coordinate delivery with our shipping partners and help with questions before and after your purchase.</p>
-${link('help','Shipping & returns','btn')}</div><div id="video-slot">${store.videoUrl?`<button class="poster" data-video>${photo(store.videoPoster)}<b>▶ &nbsp; ${esc(store.videoTitle)}</b></button>`:photo(store.videoPoster,'Packing a shipment')}</div></div></section>
+${link('help','Delivery & returns','btn')}</div><div id="video-slot">${store.videoUrl?`<button class="poster" data-video>${photo(store.videoPoster)}<b>▶ &nbsp; ${esc(store.videoTitle)}</b></button>`:photo(store.videoPoster,'Packing a shipment')}</div></div></section>
 <section id="help" class="wrap block faq"><h2>Shopping with Baytak</h2><div>${[
 ['How do I place an order?','Use Buy Now for one product or check out from your cart. Enter your delivery details, review the order and send it to Baytak using your email app. We confirm availability and the final total before payment.'],
-['Where do you deliver?','We check delivery options for your destination. Some items may arrive in separate packages.'],
+['Where do you deliver?',only+' Your current location and delivery address must match this store. Some items may arrive separately.'],
 ['How do I pay?','We confirm the available payment options by email. Never send payment card numbers or banking credentials in an email.'],
-['Are the photos and prices final?','Images are illustrative and prices are estimates in USD. We confirm product details, delivery charges and taxes with you before payment.'],
+['Are the photos and prices final?','Images are illustrative and prices are estimates in '+region.currency+'. We confirm product details, delivery charges and taxes with you before payment.'],
 ['How do I track or return an order?','Contact Baytak with your order reference for tracking or return instructions. Please confirm the return window before purchase and the address before shipping anything back.']
 ].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`
  hero()
@@ -109,10 +168,10 @@ function detail(p){
  <span id="position"></span></div>
  <div class="thumbs">${images.length>1?images.map((src,i)=>`<button aria-label="Show photo ${i+1}" data-thumb="${i}">${photo(src)}</button>`).join(''):''}</div>
  </div><div class="info"><div class="kicker">${esc(p.category)}</div><h1>${esc(p.name)}</h1>
- <h3>${price(p.price)} <small>USD</small></h3><p>${esc(p.description)}</p>
+ <h3>${price(p.price)} <small>${region.currency}</small></h3><p>${esc(p.description)}</p>
  <div class="buy"><label for="qty">Quantity</label><button data-less aria-label="Decrease quantity">−</button><input type="number" min="1" max="999" required value="1" id="qty"><button data-more aria-label="Increase quantity">+</button>${saveBtn(p)}</div>
  ${actions(p)}
- <p class="fine">Shipping and taxes confirmed by email before payment. Product images are illustrative.</p>
+ <p class="fine"><b>${only}</b> Shipping and taxes confirmed by email before payment. Product images are illustrative.</p>
  <details open><summary>Product details</summary><div class="row spec">Item number <b>${esc(p.id)}</b></div>
  ${Object.entries(p.specs||{}).map(([k,v])=>`<div class="row spec">${esc(k)}<b>${esc(v)}</b></div>`).join('')}</details>
  <details><summary>Shipping & returns</summary><p>We’ll confirm delivery timing and return terms for your address before you pay. For help with an existing order, <a class="blue" href="#contact">contact Baytak</a>.</p></details>
@@ -139,7 +198,7 @@ function detail(p){
 function basket(){
  const list=items()
  const n=list.reduce((sum,i)=>sum+i.qty,0)
- main.innerHTML=`<div class="wrap block shopping"><a href="#shop">← Continue shopping</a><h1>Your cart</h1>
+ main.innerHTML=`<div class="wrap block shopping"><a href="#shop">← Continue shopping</a><h1>Your cart</h1><p>${only}</p>
  ${!list.length?'<p>Your cart is empty.</p>'+link('shop','Shop all products','btn'):`<div class="columns"><section><h3>${n} item${n===1?'':'s'}</h3>
  ${list.map(({product:p,qty:q})=>`<div class="lineitem">${photo(p.image,p.name)}<div><small>${esc(p.category)}</small><a href="#item/${p.id}">${esc(p.name)}</a><small>${price(p.price)} each</small>
  <div class="stepper"><button data-dec="${p.id}" aria-label="Decrease quantity" ${q===1?'disabled':''}>−</button> ${q} <button data-inc="${p.id}" aria-label="Increase quantity" ${q===999?'disabled':''}>+</button><button data-remove="${p.id}">Remove</button></div></div><b>${price(p.price*q)}</b></div>`).join('')}</section>
@@ -151,30 +210,55 @@ function summaryBox(list,action,showRows=true){
  ${showRows?list.map(({product:p,qty:q})=>`<div class="row mini">${photo(p.image)}<span>${esc(p.name)}<br>Qty ${q}</span><b>${price(p.price*q)}</b></div>`).join(''):''}
  <div class="row spec">Subtotal <b>${price(subtotal(list))}</b></div>
  <div class="row spec">Shipping & tax <span>To be confirmed</span></div>
- <h3 class="row">Estimated total <b>${price(subtotal(list))} USD</b></h3>
+ <h3 class="row">Estimated total <b>${price(subtotal(list))} ${region.currency}</b></h3>
  <p>Baytak will email you the final total and delivery estimate. No payment is taken here.</p>${action}</aside>`
 }
 function checkout(id,q){
+ if(!domestic()){locked();return}
+ if(id&&!find(id)){wrongStore();return}
  const product=find(id)
  const list=id?(product?[{product,qty:Math.min(999,Math.max(1,parseInt(q)||1))}]:[]):items()
  if(!list.length){main.innerHTML='<div class="wrap block shopping"><h1>No items to check out</h1>'+link('shop','Shop products','btn')+'</div>';return}
- const fields=[['Full name','name','name'],['Email','email','email','email'],['Phone (optional)','phone','tel','tel'],['Country or region','country','country-name'],['Street address','address','address-line1'],['Apartment or suite (optional)','unit','address-line2'],['City','city','address-level2'],['State or province (optional)','state','address-level1'],['Postal code (if used)','zip','postal-code']]
+const fields=[['Full name','name','name'],['Email','email','email','email'],['Phone (optional)','phone','tel','tel'],['Street address','address','address-line1'],[uk?'Flat or unit (optional)':'Apartment or suite (optional)','unit','address-line2'],[uk?'Town or city':'City','city','address-level2']]
  main.innerHTML=`<div class="wrap block shopping"><a href="${id?'#item/'+id:'#cart'}">← Back to ${id?'product':'cart'}</a>
- <h1>Checkout</h1><div class="columns"><form id="delivery"><h2>Delivery details</h2><div class="fields">
+ <h1>Checkout</h1><div class="columns"><form id="delivery"><h2>Delivery details</h2><p>${only}</p><div class="fields">
  ${fields.map(([label,k,autofill,type])=>`<label>${label}<input type="${type||'text'}" name="${k}" autocomplete="${autofill}" maxlength="100" ${label.includes('(')?'':'required pattern=".*\\S.*"'}></label>`).join('')}
- <label class="wide">Order notes (optional)<textarea name="notes" maxlength="300" placeholder="Size, color or delivery instructions"></textarea></label></div>
- <p class="fine">Your details stay on this page until you share them by email. Never include card or banking details.</p>
- </form>${summaryBox(list,'<button type="submit" form="delivery" class="btn">Review order '+icon('arrow')+'</button>')}</div></div>`
- $('#delivery').onsubmit=e=>{
+ ${uk?'<label>County (optional)<input name="state" autocomplete="address-level1" maxlength="80"></label>':'<label>State<select name="state" autocomplete="address-level1" required><option value="">Select state</option>'+usStates.map(s=>'<option>'+s+'</option>').join('')+'</select></label>'}
+ <label>${uk?'Postcode':'ZIP code'}<input name="zip" required maxlength="10" autocomplete="postal-code" placeholder="${uk?'SW1A 1AA':'10001'}"></label>
+ <label class="wide">Delivery country<input name="country" value="${region.name}" readonly></label>
+ <label class="wide">Order notes (optional)<textarea name="notes" maxlength="300" placeholder="Size, ${uk?'colour':'color'} or delivery instructions"></textarea></label></div>
+ <p class="fine">We check your IP country, delivery region, postal code and items before opening the email draft. Never include payment details.</p>
+ </form>${summaryBox(list,'<div id="validation" role="alert"></div><button type="submit" form="delivery" class="btn">Review order '+icon('arrow')+'</button>')}</div></div>`
+ const form=$('#delivery'),btn=$('[form="delivery"]'),err=$('#validation')
+ form.onsubmit=async e=>{
    e.preventDefault()
-   const data=Object.fromEntries(new FormData(e.target))
-   const request=orderRequest(list,data)
-   panel('Review your order',`<p>Send this order to <strong>${salesEmail}</strong> in your email app. You still need to press Send there. Your order is pending until Baytak confirms it.</p>
-   <textarea id="draft" readonly aria-label="Order details">${esc(request.body)}</textarea>
-   ${request.link.length<1900?`<a href="${esc(request.link)}" class="btn">Open email to place order</a>`:'<p>Copy this order into a new email to Baytak.</p>'}
-   <button class="continue" data-copy>Copy order details</button><button class="continue" data-close>Edit delivery details</button>`)
+   if(btn.disabled)return
+   const data=Object.fromEntries(new FormData(form))
+   if(!domestic()){locked();return}
+   if(data.country!==region.name){err.textContent=only;return}
+   const before=JSON.stringify(data)
+   btn.disabled=true;err.textContent='Verifying availability…'
+   try{
+    const verified=await marketRequest({market:code,destination:code,state:data.state,postal:data.zip,items:list.map(({product,qty})=>({id:product.id,qty})),cents:Math.round(100*subtotal(list))})
+    if(!form.isConnected)return
+    if(verified.country!==code){refreshGeo(verified.country||null);return}
+    if(verified.error){
+     err.textContent=verified.error==='address'?(uk?'Enter a valid UK postcode.':'Select a US state and enter a valid ZIP code.'):verified.error==='changed'?'Prices have changed. Refresh and review your cart.':'This order is unavailable in the '+region.label+' store.'
+     return
+    }
+    if(before!==JSON.stringify(Object.fromEntries(new FormData(form)))){err.textContent='Details changed. Please review again.';return}
+    if(verified.recipient!==salesEmail||verified.currency!==region.currency||verified.cents!==Math.round(100*subtotal(list)))throw Error('checkout')
+    const request=orderRequest(list,data,verified,region)
+    err.textContent=''
+    panel('Review your order',`<p>Send this order to <strong>${salesEmail}</strong> in your email app. You still need to press Send there. Your order is pending until Baytak confirms it.</p>
+    <textarea id="draft" readonly aria-label="Order details">${esc(request.body)}</textarea>
+    ${request.link.length<1900?`<a href="${esc(request.link)}" class="btn">Open email to place order</a>`:'<p>Copy this order into a new email to Baytak.</p>'}
+    <button class="continue" data-copy>Copy order details</button><button class="continue" data-close>Edit delivery details</button>`)
+   }catch{err.textContent='We could not verify this order. Please try again.'}
+   finally{btn.disabled=false}
  }
 }
+
 
 function route(){
  modal.close()
@@ -183,18 +267,20 @@ function route(){
  $('#search input').value=key==='search'?query:''
  if(key==='cart')basket()
  else if(key==='checkout')checkout(arg,location.hash.split('/')[2])
- else if(key==='item'&&find(arg))detail(find(arg))
+ else if(key==='item')find(arg)?detail(find(arg)):wrongStore()
  else if(key==='cat'&&/^\d+$/.test(arg)&&cats[arg])listing(cats[arg].name,products.filter(p=>p.category===cats[arg].name))
  else if(key==='search')listing('Results for “'+query+'”',products.filter(p=>query.toLowerCase().split(/\s+/).every(word=>[p.name,p.description,p.category,p.id].join(' ').toLowerCase().includes(word))))
  else if(key==='saved')listing('Wishlist',products.filter(p=>saved.includes(p.id)))
  else if(key==='shop')listing('All products',products)
  else if(key==='new')listing('New arrivals',products.slice(-16).reverse())
- else if(key==='budget')listing('Under $10',budget)
+ else if(key==='budget')listing(budgetText,budget)
  else if(key==='picks')listing('Baytak top picks',picks)
- else if(key==='weekend')listing('The weekend edit',['B104','B109','B110','B103'].map(find).filter(Boolean))
+ else if(key==='weekend')listing('The weekend edit',weekends)
  else if(!$('#departments')||!(key==='departments'||/^dept-\d+$/.test(key)))home()
  document.title=(main.querySelector('h1')?.innerText.replace(/\n/g,' ')||'Shop')+' | Baytak Commerce Group'
- sync();window.scrollTo(0,0);activeLink=null;requestAnimationFrame(refreshBar)
+ sync()
+ main.querySelectorAll('[data-add],[data-now],[data-set]').forEach(b=>{b.setAttribute('aria-disabled',String(!domestic()));b.title=domestic()?'':helpText()})
+ window.scrollTo(0,0);activeLink=null;requestAnimationFrame(refreshBar)
  if(key==='departments'||/^dept-\d+$/.test(key)){
 
  document.getElementById(key)?.scrollIntoView()
@@ -211,7 +297,7 @@ bar.innerHTML=`<div class="wrap rail">
 <button data-menu aria-label="All categories">${icon('menu')}<span>All categories</span></button>
 <a class="home-link" href="#home">Home</a>
 <button class="step" aria-label="Previous categories">${icon('left')}</button>
-<div class="category-track">${cats.map((c,i)=>`<a href="#dept-${i}">${esc(c.name)}</a>`).join('')}</div>
+<div class="category-track">${cats.map((c,i)=>!available(i)?"":`<a href="#dept-${i}">${esc(c.name)}</a>`).join('')}</div>
 <button class="step" aria-label="More categories">${icon('right')}</button>
 <button class="rail-cart" data-cart aria-label="Shopping cart">${icon('bag')}<b id="bag-total">0</b></button></div>`
 $('header').after(bar)
@@ -291,8 +377,10 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button')
  if(!b){if(e.target===modal&&!e.target.closest('button')&&(e.clientX<modal.getBoundingClientRect().left||e.clientY<modal.getBoundingClientRect().top||e.clientX>modal.getBoundingClientRect().right||e.clientY>modal.getBoundingClientRect().bottom))modal.close();return}
  const d=b.dataset
+ if('switch' in d){modal.close();openRegions();return}
+ if((d.add||d.now||'set'in d)&&!domestic()){actionBlocked();return}
  if('close'in d)modal.close()
- if('menu'in d)panel('Explore Baytak','<div class="links"><a href="#shop">Shop all</a>'+categoryLinks()+'<a href="#new">New arrivals</a><a href="#picks">Top picks</a><a href="#budget">Under $10</a><a href="#delivery-info">Delivery</a><a href="#contact">Contact us</a></div>','drawer menu')
+ if('menu'in d)panel('Explore Baytak','<div class="links"><a href="#shop">Shop all</a>'+categoryLinks()+'<a href="#new">New arrivals</a><a href="#picks">Top picks</a><a href="#budget">'+budgetText+'</a><a href="#delivery-info">Delivery</a><a href="#contact">Contact us</a></div>','drawer menu')
  if(d.slide){slide=(slide+Number(d.slide)+slides.length)%slides.length;hero()}
  if(d.save){
  const exists=saved.includes(d.save)
@@ -302,6 +390,7 @@ document.addEventListener('click',async e=>{
  sync();note(exists?'Removed from wishlist':'Saved to wishlist')
  }
  if(d.add||d.now){
+ if(!find(d.add||d.now)){wrongStore();return}
  const qty=b.closest('.info')?$('#qty'):null
  if(qty&&!qty.reportValidity())return
  const q=Number(qty?.value||1)
@@ -317,7 +406,8 @@ document.addEventListener('click',async e=>{
  
  if('copy'in d){$('#draft').select();try{await navigator.clipboard.writeText($('#draft').value);b.textContent='Copied'}catch{b.textContent=document.execCommand('copy')?'Copied':'Select and copy the text above'}}
  if('video'in d)video()
- if('info'in d)panel('Privacy & terms','<p>Your wishlist and cart are saved in this browser. Clear site data to remove them. A video provider may receive connection data when you play a video.</p><p>Requests are sent through your own email app. Only share the details needed for your order. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
+ if('info'in d)panel('Privacy & terms','<p>Your store choice, wishlist and cart are saved in this browser. We check your IP country for local availability. We also check postal code, region and item details at checkout. Clear site data to remove them. A video provider may receive connection data when you play a video.</p><p>Requests are sent through your own email app. Only share the details needed for your order. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
 })
 route()
-
+return refreshGeo
+})

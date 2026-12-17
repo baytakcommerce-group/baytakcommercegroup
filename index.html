@@ -3,10 +3,19 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Baytak Commerce Group | Everyday finds</title>
 <meta name="description" content="Explore tech, home goods, fashion, beauty, pet accessories and more. Shop directly with Baytak Commerce Group.">
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=retail1">
-<script defer src="catalog.js?v=retail1"></script><script defer src="orders.js?v=retail1"></script><script defer src="shop.js?v=retail1"></script></head>
-<body>
-<div class="top"><div class="wrap row"><span data-icon="truck">Shop directly with Baytak Commerce Group</span><aside><a href="#help">Help center</a> <span data-icon="world">USA &nbsp; / &nbsp; USD $</span></aside></div></div>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=region1">
+<script defer src="catalog.js?v=region1"></script><script defer src="markets.js?v=region1"></script><script defer src="orders.js?v=region1"></script><script defer src="shop.js?v=region1"></script></head>
+<body class="awaiting">
+<dialog id="countries" aria-labelledby="chooseTitle">
+<button class="dismiss" aria-label="Close country selector" hidden>×</button>
+<div class="brand"><img src="mark.svg" alt=""><b>Baytak<small>COMMERCE GROUP</small></b></div>
+<h1 id="chooseTitle" tabindex="-1" autofocus>Choose your store</h1>
+<p>See local products, prices and delivery options.</p>
+<div class="choices"></div>
+<div class="regionHint">You can browse either store. To order, your location and delivery country must match the store you choose.</div>
+</dialog>
+<div class="top"><div class="wrap row"><span data-icon="truck" id="tagline"></span><aside><a id="helpLink" href="#help"></a><button id="regionSwitch" aria-label="Change country" data-icon="world"><span id="regionLabel"></span>⌄</button></aside></div></div>
+<div id="marketNotice" hidden role="status"><span></span> <button data-switch>Change store</button></div>
 <header><div class="wrap row mast">
 <button data-menu aria-label="Menu" data-icon="menu"></button>
 <a class="brand" href="#home"><img src="mark.svg" alt=""><b>Baytak<small>COMMERCE GROUP</small></b></a>
@@ -22,6 +31,6 @@
 <div class="foot"><section><a href="#home" class="brand"><img src="mark.svg" alt=""><b>Baytak<small>COMMERCE GROUP</small></b></a><p>Everyday finds for home, work and life on the go.</p></section>
 <section><h3>Shop</h3><a href="#shop">All products</a><a href="#new">New arrivals</a><a href="#budget">Under $10</a><a href="#saved">Wishlist</a></section>
 <section><h3>Customer care</h3><a href="#delivery-info">Delivery</a><a href="#help">Shipping & returns</a><a href="#help">Order questions</a><button data-info>Privacy & terms</button></section>
-<section><h3>Contact Baytak</h3><a href="mailto:accont.usa@baytakgroup.com">accont.usa@baytakgroup.com</a><a href="tel:+12028281898">+1 (202) 828-1898</a><p>United States (USA)</p></section></div>
+<section id="localContact"></section></div>
 <div class="row bottom">© 2026 Baytak Commerce Group <a href="#home">Back to top ↑</a></div></div></footer>
-<dialog></dialog><div id="toast" role="status"></div></body></html>
+<dialog id="panel"></dialog><div id="toast" role="status"></div></body></html>

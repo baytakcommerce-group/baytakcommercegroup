@@ -1,28 +1,25 @@
-# Baytak Commerce Group
+# Baytak Commerce Group • USA and UK
 
-Open index.html directly or serve the project root as a static site. There is no npm installation or build. Use the full archive for a fresh setup. For an existing Baytak 97-product site, merge the update archive into the folder containing index.html, including gallery/. Preserve assets/ and .git/.
+## Install the update
 
-## Shopping
+Extract the contents of the update ZIP into D:\Baytak-97-Products next to index.html. Merge the api folder and replace the matching files. Keep the current assets, gallery, catalog.js, mark.svg and .git folder. Use the full ZIP for a fresh installation.
 
-The customer buys from Baytak. Buy Now opens checkout with just the selected item. Cart checkout includes the entire local cart. Cart and wishlist are stored in this browser. The cart page is index.html#cart and the checkout page is index.html#checkout. Checkout requires an item.
+Open index.html to preview both stores. Actual availability checks require Vercel. A file opened locally deliberately blocks checkout. Deploy the entire root with the api folder and no build command. This is a static storefront with a single Node.js Vercel Function. No npm libraries, database or admin panel are needed. Keep Vercel system environment variables enabled. The function expects VERCEL=1 and the platform's x-vercel-ip-country header. A missing value disables ordering.
 
-The order form validates delivery details, prepares an email and supports copying the order. The customer must send it. No order is recorded on a server and no payment is collected. Confirm availability, final costs and terms with the customer before manually arranging fulfillment. Never request payment credentials in email.
+## Edit the stores
 
-## Product photos
+1. Edit markets.js. The US section uses dollars. GB is the ISO country code for the UK and uses pounds. Phone numbers, emails, currencies and local prices are in this file.
+2. Each prices section lists product IDs with decimal prices. Edit a number without typing a currency symbol. Move the entire ID entry, including a suitable local price, to change market. Keep commas between entries. Remove an ID from both lists to hide it. Only explicitly priced products are offered. Keep products unique to one market.
+3. Use catalog.js for product names, descriptions, images and specifications. Add new products there with unique IDs and add each ID to the correct prices list in markets.js. The old catalog.js price field does not set the regional selling price. Check curated product sets in shop.js when changing IDs.
+4. Keep the main product picture in image and up to four additional paths in images. The optional videoUrl supports hosted YouTube, Vimeo and direct HTTPS video links. Set videoTitle and videoPoster alongside it.
+5. Commit all changed files and redeploy together. The browser and the Vercel Function use the same markets.js.
 
-Open catalog.js in a text editor. Find a product by its unique id. Keep image as the main image and put up to four more paths in images. Empty entries are skipped. Example for a single product with five views
+## Ordering and limitations
 
-```json
-"image": "assets/750-0.jpg",
-"images": ["gallery/ff2-0.jpg", "gallery/ff2-1.jpg", "gallery/ff2-2.jpg", "gallery/ff2-3.jpg"]
-```
+The selector remembers the chosen store on this browser. Customers can change country from the top bar or footer. Carts and wishlists are stored separately. Old unassigned carts and wishlists are not imported. Pages are publicly browsable. Market selection does not prove physical location.
 
-Use your own HTTPS image links or copy matching files into gallery/ and use their paths. Match case exactly. To use only four photos, leave the last entry empty. Use unique filenames and square images. All 97 products have five views. For the 93 updated galleries, the additional files are in gallery/angles/ and are named by product ID and photo position. Keep the existing gallery files when merging this update. Additional angles are AI illustrations and should be checked against real supplier photos.
+GET /api/market returns US, GB, other or null. POST /api/market rechecks IP country, selected market, delivery country, postal format, US state, product IDs, quantities and subtotal before preparing email details. It receives no name, street address, email or phone. Postal format is not proof of a valid or serviceable address. The USA list is limited to the 50 states and DC. Crown dependency postcodes are excluded.
 
-## Video
+This is a request by email. Shoppers must send it in their email app. IP geolocation can be wrong and can be affected by VPNs and proxies. An email can be edited or sent independently. Verify delivery address, prices and availability manually before accepting any order. No order is stored, fulfilled or charged automatically. Apply equivalent checks at the final order and payment endpoints when you integrate your backend.
 
-Set videoUrl near the top of catalog.js to a public HTTPS YouTube, Vimeo or direct MP4/WebM link. The delivery section shows videoPoster until configured. Video loads after a click. Check the provider allows embedding.
-
-## Backend integration
-
-Connect checkout in shop.js and the handoff in orders.js to your service. Calculate totals from trusted product IDs and quantities on the server, validate stock and shipping, return a confirmed order ID, and integrate hosted payments. Keep credentials out of the frontend. Update checkout copy to match actual processing. Revisit privacy, shipping, taxes and returns before launch.
+Vercel reference https://vercel.com/docs/headers/request-headers#x-vercel-ip-country

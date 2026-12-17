@@ -1,10 +1,10 @@
-# Baytak retail release
+# Regional storefront checks
 
-- 97 homepage items across 14 departments. The category bar stays visible during scrolling.
-- Test all five thumbnails and the zoom on an original gallery (B100) and on an updated gallery (B103).
-- Buy Now keeps the cart separate. Add to Cart, change quantity, remove items and proceed to checkout.
-- Review an order using test information. No email is sent until the customer sends it through an email app. For long orders, use Copy order details.
-- Verify the receiving address accont.usa@baytakgroup.com, phone +1 (202) 828-1898 and USA location.
-- Verify all products, prices, options, delivery terms and images before accepting orders. 77 entries are examples. The other 20 retain original numeric prices displayed as indicative USD without currency conversion. Generated images are illustrative.
-- Replace example photos with supplier-approved photography. Each of the 97 listings has five images. Verify alternate views against the supplier’s product, especially details, colors and quantities.
-- The storefront does not have a backend, admin panel, inventory sync, automated order submission, payment collection or automatic fulfillment.
+- First visit shows a USA and UK choice. Change the store using the header or footer. Reload to check the remembered choice.
+- US has 49 products in USD. Contact account.usa@baytakcommercegroup.com and +1 (202) 828-1898.
+- UK has 48 products in GBP. Contact account.uk@baytakcommercegroup.com and 07470 207585.
+- Both stores have 14 departments. Prices and market assignments are editable examples. UK figures are illustrative local prices and do not use a live exchange rate. Confirm prices, shipping, tax treatment, availability, return terms, generated images, email inboxes and phone numbers before selling.
+- On Vercel, open /api/market on the store domain to check the reported country. Test both matching and nonmatching markets on real connections. The country codes are US and GB. Unknown locations can browse only.
+- Verify an eligible order opens review, a different market blocks ordering and the receipt draft uses the right local recipient. No checkout is complete until you receive and approve the email.
+- Verify the store selector, galleries, cart, saved items and checkout on phone and desktop. Confirm that switching stores keeps each list separate.
+- On local file previews, checkout is disabled by design. Do not add an unverified country fallback to the production function.
