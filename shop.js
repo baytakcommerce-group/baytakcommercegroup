@@ -70,8 +70,6 @@ function home(){
  main.innerHTML=`<section class="hero" aria-label="Featured collections"></section>
 <section class="wrap block categories" id="departments">${head('Shop by category','shop','All '+products.length+' products')}
 <div class="tiles">${cats.map((c,i)=>`<a href="#dept-${i}">${photo(c.image)}<b>${esc(c.name)}</b></a>`).join('')}</div></section>
-<div class="jump"><div class="wrap row"><select aria-label="Jump to category" id="jump"><option value="departments">All ${cats.length} categories</option>${order.map(i=>`<option value="dept-${i}">${esc(cats[i].name)}</option>`).join('')}</select>
-<a href="#new">New arrivals</a><a href="#picks">Top picks</a><a href="#budget">Under $10</a><button data-cart>${icon('bag')} Cart <b id="bag-total"></b></button></div></div>
 ${shelf(0)}${shelf(12)}
 <section class="wrap pair">${[[0,'Sound on.','Shop electronics'],[1,'At home.','Shop home & kitchen']].map(([i,title,action])=>`<a href="#cat/${i}">${photo(cats[i].image)}<div><h2>${title}</h2>${action} ${icon('arrow')}</div></a>`).join('')}</section>
 ${shelf(2)}${shelf(11)}
@@ -100,7 +98,7 @@ ${link('shop','Browse the catalog','btn')} <a class="more" href="mailto:${salesE
 ['How do returns work?','Request the return window and conditions with your quote. For an issue with a delivery, contact Baytak with your order reference and wait for the correct return address.']
 ].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`
  hero();calculator()
- $('#jump').onchange=e=>{if(location.hash==="#"+e.target.value)route();else location.hash=e.target.value;e.target.blur()}
+
 
 }
 function listing(title,list){
@@ -139,28 +137,75 @@ function route(){
  else if(key==='budget')listing('Under $10',budget)
  else if(key==='picks')listing('Baytak top picks',picks)
  else if(key==='weekend')listing('The weekend edit',['B104','B109','B110','B103'].map(find).filter(Boolean))
- else if(!$('#jump')||!(key==='departments'||/^dept-\d+$/.test(key)))home()
+ else if(!$('#departments')||!(key==='departments'||/^dept-\d+$/.test(key)))home()
  document.title=(main.querySelector('h1')?.innerText.replace(/\n/g,' ')||'Shop')+' | Baytak Commerce Group'
- sync();window.scrollTo(0,0)
+ sync();window.scrollTo(0,0);activeLink=null;requestAnimationFrame(refreshBar)
  if(key==='departments'||/^dept-\d+$/.test(key)){
- $('#jump').value=key
+
  document.getElementById(key)?.scrollIntoView()
  }
  if(['help','contact','dropship','story'].includes(key))document.getElementById(key)?.scrollIntoView()
 }
 window.onhashchange=route
-let pendingScroll=false
-window.addEventListener('scroll',()=>{
- if(pendingScroll||!$('#jump'))return
- pendingScroll=true
- requestAnimationFrame(()=>{
+// Keep a single category bar outside the short masthead so it can stick across the whole page.
+const bar=$('header nav')
+const originalLinks=Array.from(bar.querySelectorAll('a'))
+bar.className='category-bar'
+bar.setAttribute('aria-label','Store navigation')
+bar.innerHTML=`<div class="wrap rail">
+<button data-menu aria-label="All categories">${icon('menu')}<span>All categories</span></button>
+<a class="home-link" href="#home">Home</a>
+<button class="step" aria-label="Previous categories">${icon('left')}</button>
+<div class="category-track">${cats.map((c,i)=>`<a href="#dept-${i}">${esc(c.name)}</a>`).join('')}</div>
+<button class="step" aria-label="More categories">${icon('right')}</button>
+<button class="rail-cart" data-cart aria-label="Shopping cart">${icon('bag')}<b id="bag-total">0</b></button></div>`
+$('header').after(bar)
+const track=bar.querySelector('.category-track')
+track.prepend(...originalLinks)
+const [prev,next]=bar.querySelectorAll('.step')
+function arrowState(){
+ const bounds=track.getBoundingClientRect()
+ for(const a of track.children){
+   const rect=a.getBoundingClientRect()
+   a.style.opacity=rect.left<bounds.left-1||rect.right>bounds.right+1?'0':'1'
+ }
+ prev.disabled=track.scrollLeft<2
+ next.disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-2
+}
+for(const [btn,dir] of [[prev,-1],[next,1]]){
+ btn.onclick=()=>track.scrollBy({left:dir*(matchMedia("(max-width:520px)").matches?track.clientWidth:Math.max(120,track.clientWidth-205)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+}
+track.addEventListener('scroll',arrowState,{passive:true})
+new ResizeObserver(arrowState).observe(track)
+let activeLink=null,pendingScroll=false
+function refreshBar(){
  pendingScroll=false
- const menu=$('#jump')
- if(!menu||menu===document.activeElement)return
- const here=[...document.querySelectorAll('.department')].filter(el=>el.getBoundingClientRect().top<160).pop()
- menu.value=here?.id||'departments'
- })
+ const pinned=bar.getBoundingClientRect().top<=0
+ bar.classList.toggle('pinned',pinned)
+ const [key,id]=location.hash.slice(1).split('/')
+ let hash=location.hash||'#home'
+ if($('#departments')){
+   const section=Array.from(document.querySelectorAll('.department,#dropship,#help,#contact')).filter(el=>el.getBoundingClientRect().top<=100).pop()
+   hash=section?'#'+section.id:'#home'
+ }else if(key==='cat')hash='#dept-'+id
+ else if(key==='item'&&find(id))hash='#dept-'+cats.findIndex(c=>c.name===find(id).category)
+ const link=Array.from(bar.querySelectorAll('a')).find(a=>a.hash===hash)
+ if(activeLink!==link){
+   bar.querySelector('[aria-current]')?.removeAttribute('aria-current')
+   activeLink=link
+   link?.setAttribute('aria-current','location')
+   if(link?.parentElement===track){
+     const x=link.getBoundingClientRect(),r=track.getBoundingClientRect()
+     if(x.left<r.left||x.right>r.right)track.scrollLeft+=x.left-r.left-(r.width-x.width)/2
+   }else if(hash==='#home')track.scrollLeft=0
+ }
+ arrowState()
+}
+window.addEventListener('scroll',()=>{
+ if(!pendingScroll){pendingScroll=true;requestAnimationFrame(refreshBar)}
 },{passive:true})
+window.addEventListener('resize',refreshBar)
+
 $('#search').onsubmit=e=>{e.preventDefault();location.hash='search/'+encodeURIComponent($('#search input').value.trim())}
 function panel(title,body,cls=''){
  modal.className=cls
