@@ -1,0 +1,27 @@
+const store=require('./_lib/store')
+const provider=require('./_lib/providers')
+const payments=require('./_lib/payments')
+module.exports=async(req,res)=>{
+ res.setHeader('Cache-Control','private, no-store')
+ try{
+  if(req.method!=='POST'||!/^application\/json\b/i.test(req.headers['content-type']||''))store.fail(405,'POST JSON only.')
+  if(Number(req.headers['content-length'])>32000)store.fail(413,'Order too large.')
+  const b=req.body||{}
+  if(b.action==='options'){
+   const c=provider.config(b.market)
+   return res.status(200).json({methods:c.methods,mode:provider.mode()==='live'?'live':'test'})
+  }
+  if(!process.env.PAY_DATABASE_URL)store.fail(503,'Online payments unavailable.')
+  if(req.headers.origin!==process.env.PAY_ORIGIN)store.fail(403,'Use the official store domain.')
+  if(b.action==='status'){
+   if(!/^BT-[a-f0-9]{28}$/.test(b.id))store.fail(400,'Invalid reference.')
+   const o=(await store.db().query('SELECT status,mode,market,currency,cents,method FROM baytak_orders WHERE id=$1 AND mode=$2',[b.id,provider.mode()])).rows[0]
+   if(!o)store.fail(404,'Order not found.')
+   return res.status(200).json(o)
+  }
+  if(b.action!=='create')store.fail(400,'Invalid request.')
+  await store.rate(store.db(),req)
+  const result=await store.transaction(q=>payments.create(q,req,b))
+  res.status(200).json(result)
+ }catch(e){res.status(e.safe?e.status:503).json({error:e.safe||'Payment could not be opened. Check your order before retrying.'})}
+}

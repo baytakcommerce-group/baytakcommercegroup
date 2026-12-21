@@ -132,10 +132,10 @@ ${order.slice(14).map(shelf).join('')}
 <section id="delivery-info"><div class="wrap split block"><div><div class="kicker">Baytak delivery</div><h2>From our store to your door.</h2><p>Shop directly with Baytak. We coordinate delivery with our shipping partners and help with questions before and after your purchase.</p>
 ${link('help','Delivery & returns','btn')}</div><div id="video-slot">${store.videoUrl?`<button class="poster" data-video>${photo(store.videoPoster)}<b>▶ &nbsp; ${esc(store.videoTitle)}</b></button>`:photo(store.videoPoster,'Packing a shipment')}</div></div></section>
 <section id="help" class="wrap block faq"><h2>Shopping with Baytak</h2><div>${[
-['How do I place an order?','Use Buy Now for one product or check out from your cart. Enter your delivery details, review the order and send it to Baytak via WhatsApp or email. We confirm availability and the final total before payment.'],
+['How do I place an order?','Use Buy Now for one product or check out from your cart. Enter your delivery details, then choose online payment when available, or request a final quote via WhatsApp or email.'],
 ['Where do you deliver?',only+' Your current location and delivery address must match this store. Some items may arrive separately.'],
-['How do I pay?','We confirm the available payment options by email. Never send payment card numbers or banking credentials in an email.'],
-['Are the photos and prices final?','Images are illustrative and prices are estimates in '+region.currency+'. We confirm product details, delivery charges and taxes with you before payment.'],
+['How do I pay?','Choose a debit or credit card, PayPal or Stripe Checkout when available. For a quote, wait for our confirmed total before paying. We do not accept cash on delivery. Never send card or bank details by message.'],
+['Are the photos and prices final?','Images are illustrative. Online checkout shows your final total in '+region.currency+'. For quote requests, we confirm delivery and applicable taxes separately.'],
 ['How do I track or return an order?','Contact Baytak with your order reference for tracking or return instructions. Please confirm the return window before purchase and the address before shipping anything back.']
 ].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`
  hero()
@@ -173,7 +173,7 @@ function detail(p){
  <h3>${price(p.price)} <small>${region.currency}</small></h3><p>${esc(p.description)}</p>
  <div class="buy"><label for="qty">Quantity</label><button data-less aria-label="Decrease quantity">−</button><input type="number" min="1" max="999" required value="1" id="qty"><button data-more aria-label="Increase quantity">+</button>${saveBtn(p)}</div>
  ${actions(p)}
- <p class="fine"><b>${only}</b> Shipping and taxes confirmed by email before payment. Product images are illustrative.</p>
+ <p class="fine"><b>${only}</b> Check delivery and tax details before paying. Product images are illustrative.</p>
  ${helpDesk.product}
  <details open><summary>Product details</summary><div class="row spec">Item number <b>${esc(p.id)}</b></div>
  ${Object.entries(p.specs||{}).map(([k,v])=>`<div class="row spec">${esc(k)}<b>${esc(v)}</b></div>`).join('')}</details>
@@ -212,9 +212,9 @@ function summaryBox(list,action,showRows=true){
  return `<aside class="summary"><h2>Order summary</h2>
  ${showRows?list.map(({product:p,qty:q})=>`<div class="row mini">${photo(p.image)}<span>${esc(p.name)}<br>Qty ${q}</span><b>${price(p.price*q)}</b></div>`).join(''):''}
  <div class="row spec">Subtotal <b>${price(subtotal(list))}</b></div>
- <div class="row spec">Shipping & tax <span>To be confirmed</span></div>
+ <div class="row spec">Shipping & tax <span>Reviewed next</span></div>
  <h3 class="row">Estimated total <b>${price(subtotal(list))} ${region.currency}</b></h3>
- <p>Baytak will email you the final total and delivery estimate. No payment is taken here.</p>${action}</aside>`
+ <p>Review your total and available payment options before you pay.</p>${action}</aside>`
 }
 function checkout(id,q){
  if(!domestic()){locked();return}
@@ -230,9 +230,17 @@ const fields=[['Full name','name','name'],['Email','email','email','email'],['Ph
  <label>${uk?'Postcode':'ZIP code'}<input name="zip" required maxlength="10" autocomplete="postal-code" placeholder="${uk?'SW1A 1AA':'10001'}"></label>
  <label class="wide">Delivery country<input name="country" value="${region.name}" readonly></label>
  <label class="wide">Order notes (optional)<textarea name="notes" maxlength="300" placeholder="Size, ${uk?'colour':'color'} or delivery instructions"></textarea></label></div>
- <p class="fine">We check your IP country, delivery region, postal code and items before preparing your message. Never include payment details.</p>
- </form>${summaryBox(list,'<div id="validation" role="alert"></div><button type="submit" form="delivery" class="btn">Review order '+icon('arrow')+'</button>')}</div></div>`
+ <p class="fine">We check your IP country, delivery region, postal code and items before payment or a quote request. Never include payment details.</p>
+ </form>${summaryBox(list,'<div id="validation" role="alert"></div><button type="submit" form="delivery" class="btn">Continue to payment '+icon('arrow')+'</button>')}</div></div>`
  const form=$('#delivery'),btn=$('[form="delivery"]'),err=$('#validation')
+ let previous
+ try{
+  const old=JSON.parse(sessionStorage.getItem('bt-checkout'))
+  if(old?.market===code&&Date.now()-old.created<1800000&&old.back===location.hash){
+   previous=old
+   for(const field of form.elements)if(field.name&&field.name!=='country'&&typeof old.customer[field.name]==='string')field.value=old.customer[field.name]
+  }
+ }catch{}
  form.onsubmit=async e=>{
    e.preventDefault()
    if(btn.disabled)return
@@ -252,6 +260,16 @@ const fields=[['Full name','name','name'],['Email','email','email','email'],['Ph
     if(before!==JSON.stringify(Object.fromEntries(new FormData(form)))){err.textContent='Details changed. Please review again.';return}
     if(verified.recipient!==salesEmail||verified.currency!==region.currency||verified.cents!==Math.round(100*subtotal(list)))throw Error('checkout')
     const request=orderRequest(list,data,verified,region)
+    try{
+     const summary=list.map(({product:p,qty})=>({id:p.id,qty}))
+     const draft={market:code,customer:data,items:summary,cents:verified.cents,cart:!id,back:location.hash,attempt:crypto.randomUUID(),created:Date.now()}
+     if(previous&&JSON.stringify(previous.items)===JSON.stringify(summary)&&previous.cents===draft.cents&&JSON.stringify(previous.customer)===JSON.stringify(data)){
+      draft.attempt=previous.attempt;draft.id=previous.id;draft.method=previous.method
+     }
+     sessionStorage.setItem('bt-checkout',JSON.stringify(draft))
+     location.assign('payment.html')
+     return
+    }catch{ /* Storage unavailable. Preserve the original quote flow. */ }
     err.textContent=''
     panel('Review your order',`${helpDesk.order(request)}
     <textarea id="draft" readonly aria-label="Order details">${esc(request.body)}</textarea>
@@ -410,7 +428,7 @@ document.addEventListener('click',async e=>{
  
  if('copy'in d){$('#draft').select();try{await navigator.clipboard.writeText($('#draft').value);b.textContent='Copied'}catch{b.textContent=document.execCommand('copy')?'Copied':'Select and copy the text above'}}
  if('video'in d)video()
- if('info'in d)panel('Privacy & terms','<p>Your store choice, wishlist and cart are saved in this browser. We check your IP country for local availability. We also check postal code, region and item details at checkout. Clear site data to remove them. WhatsApp or your email app receives the message details when you open a draft. A video provider may receive connection data when you play a video.</p><p>Choose WhatsApp or email to send your request. Only share the details needed for your order. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
+ if('info'in d)panel('Privacy & terms','<p>Your store choice, wishlist and cart are saved in this browser. We check your IP country for local availability. We also check postal code, region and item details at checkout. Clear site data to remove them. For online payments Baytak stores order and delivery information and sends checkout details to Stripe or PayPal. WhatsApp or your email app receives the message details when you open a draft. A video provider may receive connection data when you play a video.</p><p>Choose WhatsApp or email to send your request. Only share the details needed for your order. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
 })
 route()
 return refreshGeo
