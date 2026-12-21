@@ -75,6 +75,7 @@ const price=fmtPrice,find=id=>products.find(p=>p.id===id)
 function read(k,d){try{return JSON.parse(localStorage.getItem(keyFor(k)))||d}catch{return d}}
 let cart=read('cart',{}),saved=read('saved',[]).filter(find),timer,slide=0;
 const items=()=>products.filter(p=>cart[p.id]>0).map(product=>({product,qty:cart[product.id]}))
+const helpDesk=baytakContact(region,find,items,price)
 function sync(){
  $('#count').textContent=items().reduce((a,b)=>a+b.qty,0)
  if($('#bag-total'))$('#bag-total').textContent=$('#count').textContent
@@ -113,6 +114,7 @@ function shelf(i){
 function home(){
  const order=[0,12,2,11,4,3,10,1,6,8,7,9,5,13,...cats.map((_,i)=>i).slice(14)]
  main.innerHTML=`<section class="hero" aria-label="Featured collections"></section>
+${helpDesk.strip}
 <section class="wrap block categories" id="departments">${head('Shop by category','shop','All '+products.length+' products')}
 <div class="tiles">${cats.map((c,i)=>!available(i)?"":`<a href="#dept-${i}">${photo(c.image)}<b>${esc(c.name)}</b></a>`).join('')}</div></section>
 ${shelf(0)}${shelf(12)}
@@ -130,7 +132,7 @@ ${order.slice(14).map(shelf).join('')}
 <section id="delivery-info"><div class="wrap split block"><div><div class="kicker">Baytak delivery</div><h2>From our store to your door.</h2><p>Shop directly with Baytak. We coordinate delivery with our shipping partners and help with questions before and after your purchase.</p>
 ${link('help','Delivery & returns','btn')}</div><div id="video-slot">${store.videoUrl?`<button class="poster" data-video>${photo(store.videoPoster)}<b>▶ &nbsp; ${esc(store.videoTitle)}</b></button>`:photo(store.videoPoster,'Packing a shipment')}</div></div></section>
 <section id="help" class="wrap block faq"><h2>Shopping with Baytak</h2><div>${[
-['How do I place an order?','Use Buy Now for one product or check out from your cart. Enter your delivery details, review the order and send it to Baytak using your email app. We confirm availability and the final total before payment.'],
+['How do I place an order?','Use Buy Now for one product or check out from your cart. Enter your delivery details, review the order and send it to Baytak via WhatsApp or email. We confirm availability and the final total before payment.'],
 ['Where do you deliver?',only+' Your current location and delivery address must match this store. Some items may arrive separately.'],
 ['How do I pay?','We confirm the available payment options by email. Never send payment card numbers or banking credentials in an email.'],
 ['Are the photos and prices final?','Images are illustrative and prices are estimates in '+region.currency+'. We confirm product details, delivery charges and taxes with you before payment.'],
@@ -172,6 +174,7 @@ function detail(p){
  <div class="buy"><label for="qty">Quantity</label><button data-less aria-label="Decrease quantity">−</button><input type="number" min="1" max="999" required value="1" id="qty"><button data-more aria-label="Increase quantity">+</button>${saveBtn(p)}</div>
  ${actions(p)}
  <p class="fine"><b>${only}</b> Shipping and taxes confirmed by email before payment. Product images are illustrative.</p>
+ ${helpDesk.product}
  <details open><summary>Product details</summary><div class="row spec">Item number <b>${esc(p.id)}</b></div>
  ${Object.entries(p.specs||{}).map(([k,v])=>`<div class="row spec">${esc(k)}<b>${esc(v)}</b></div>`).join('')}</details>
  <details><summary>Shipping & returns</summary><p>We’ll confirm delivery timing and return terms for your address before you pay. For help with an existing order, <a class="blue" href="#contact">contact Baytak</a>.</p></details>
@@ -227,7 +230,7 @@ const fields=[['Full name','name','name'],['Email','email','email','email'],['Ph
  <label>${uk?'Postcode':'ZIP code'}<input name="zip" required maxlength="10" autocomplete="postal-code" placeholder="${uk?'SW1A 1AA':'10001'}"></label>
  <label class="wide">Delivery country<input name="country" value="${region.name}" readonly></label>
  <label class="wide">Order notes (optional)<textarea name="notes" maxlength="300" placeholder="Size, ${uk?'colour':'color'} or delivery instructions"></textarea></label></div>
- <p class="fine">We check your IP country, delivery region, postal code and items before opening the email draft. Never include payment details.</p>
+ <p class="fine">We check your IP country, delivery region, postal code and items before preparing your message. Never include payment details.</p>
  </form>${summaryBox(list,'<div id="validation" role="alert"></div><button type="submit" form="delivery" class="btn">Review order '+icon('arrow')+'</button>')}</div></div>`
  const form=$('#delivery'),btn=$('[form="delivery"]'),err=$('#validation')
  form.onsubmit=async e=>{
@@ -250,9 +253,9 @@ const fields=[['Full name','name','name'],['Email','email','email','email'],['Ph
     if(verified.recipient!==salesEmail||verified.currency!==region.currency||verified.cents!==Math.round(100*subtotal(list)))throw Error('checkout')
     const request=orderRequest(list,data,verified,region)
     err.textContent=''
-    panel('Review your order',`<p>Send this order to <strong>${salesEmail}</strong> in your email app. You still need to press Send there. Your order is pending until Baytak confirms it.</p>
+    panel('Review your order',`${helpDesk.order(request)}
     <textarea id="draft" readonly aria-label="Order details">${esc(request.body)}</textarea>
-    ${request.link.length<1900?`<a href="${esc(request.link)}" class="btn">Open email to place order</a>`:'<p>Copy this order into a new email to Baytak.</p>'}
+
     <button class="continue" data-copy>Copy order details</button><button class="continue" data-close>Edit delivery details</button>`)
    }catch{err.textContent='We could not verify this order. Please try again.'}
    finally{btn.disabled=false}
@@ -277,6 +280,7 @@ function route(){
  else if(key==='picks')listing('Baytak top picks',picks)
  else if(key==='weekend')listing('The weekend edit',weekends)
  else if(!$('#departments')||!(key==='departments'||/^dept-\d+$/.test(key)))home()
+ helpDesk.refresh()
  document.title=(main.querySelector('h1')?.innerText.replace(/\n/g,' ')||'Shop')+' | Baytak Commerce Group'
  sync()
  main.querySelectorAll('[data-add],[data-now],[data-set]').forEach(b=>{b.setAttribute('aria-disabled',String(!domestic()));b.title=domestic()?'':helpText()})
@@ -406,8 +410,9 @@ document.addEventListener('click',async e=>{
  
  if('copy'in d){$('#draft').select();try{await navigator.clipboard.writeText($('#draft').value);b.textContent='Copied'}catch{b.textContent=document.execCommand('copy')?'Copied':'Select and copy the text above'}}
  if('video'in d)video()
- if('info'in d)panel('Privacy & terms','<p>Your store choice, wishlist and cart are saved in this browser. We check your IP country for local availability. We also check postal code, region and item details at checkout. Clear site data to remove them. A video provider may receive connection data when you play a video.</p><p>Requests are sent through your own email app. Only share the details needed for your order. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
+ if('info'in d)panel('Privacy & terms','<p>Your store choice, wishlist and cart are saved in this browser. We check your IP country for local availability. We also check postal code, region and item details at checkout. Clear site data to remove them. WhatsApp or your email app receives the message details when you open a draft. A video provider may receive connection data when you play a video.</p><p>Choose WhatsApp or email to send your request. Only share the details needed for your order. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
 })
 route()
 return refreshGeo
 })
+
