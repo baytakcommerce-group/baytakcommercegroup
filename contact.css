@@ -1,8 +1,8 @@
 .bt-dock{position:fixed;right:clamp(12px,2vw,32px);bottom:calc(22px + env(safe-area-inset-bottom,0px));display:grid;justify-items:center;gap:12px;z-index:11;transform:translateY(calc(-1 * var(--lift,0px)))}
 .bt-dock a,.bt-dock button{position:relative;display:grid;place-items:center;color:#fff;background:#fff;width:52px;height:52px;border-radius:50%;box-shadow:0 4px 16px #0c254138;border:0}
 .bt-dock button{background:#fff;color:var(--ink);width:39px;height:39px;font-size:21px}
-.bt-dock a[data-chat]{width:56px;height:56px;background:#25D366}
-.bt-dock [data-chat] svg{width:32px;height:32px}
+.bt-dock a[data-chat]{width:66px;height:66px;background:#1ebe5d;box-shadow:0 10px 16px -4px rgb(0 0 0 / 13%),0 4px 6px -3px rgb(0 0 0 / 6%)}
+.bt-dock [data-chat] svg{width:27px;height:27px}
 .bt-dock span{position:absolute;right:calc(100% + 12px);background:var(--ink);color:white;font-size:13px;padding:9px 13px;border-radius:9px;white-space:nowrap;visibility:hidden;pointer-events:none}
 .bt-dock a:is(:hover,:focus-visible) span{visibility:visible}
 .bt-dock button[hidden]{display:none}
@@ -48,14 +48,13 @@ footer .bottom{padding-right:72px}
 .bt-strip>div:last-child b{margin:0}
 .bt-strip b{font-size:14px}.bt-strip a,.bt-strip small{font-size:13px}
 .bt-dock{gap:10px;bottom:calc(17px + env(safe-area-inset-bottom,0px))}
-.bt-dock a,.bt-dock a[data-chat]{width:44px;height:44px}
-.bt-dock [data-chat] svg{width:27px;height:27px}
+.bt-dock a[data-email]{width:48px;height:48px}
 .bt-dock button{display:none}
 .bt-dock span{display:none}
 #toast:not(:empty){max-width:calc(100% - 122px);white-space:normal;padding:10px 15px}
-#localContact{padding-right:48px}
+#localContact{padding-right:70px}
 }
 @media(max-width:440px){.bt-strip>div:last-child b{display:none}.bt-strip small,.bt-strip a{font-size:12px}.bt-strip span{gap:28px}.bt-strip b{font-size:13px}.bt-actions a{gap:4px;font-size:13px}.bt-actions svg{width:18px}}
 dialog .bt-actions a:first-child{color:white}
 
-@media(max-width:850px){.bt-strip{padding-right:48px}.bt-strip>div{padding:0 4px}.bt-strip b{line-height:1.4}}
+@media(max-width:850px){.bt-strip{padding-right:68px}.bt-strip>div{padding:0 4px}.bt-strip b{line-height:1.4}}
