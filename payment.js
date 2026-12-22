@@ -18,31 +18,116 @@ async function api(data){
 function result(title,text,action=''){
  page.innerHTML='<div class="box result" role="status"><h1>'+esc(title)+'</h1><p>'+esc(text)+'</p>'+action+'<a class="primary" href="./#cart">Return to store</a></div>'
 }
-async function status(id,n=0){
+function status(id){
  if(!/^BT-[0-9a-f]{28}$/.test(id))return result('Invalid reference','Return to your store to review your order.')
- try{
- const info=await api({action:'status',id})
- const r=BaytakMarkets[info.market]
- const label=(info.mode==='test'?'TEST · ':'')+format(r,info.cents)+' '+info.currency+' · '+names[info.method]+' · '+id
- if(info.status==='paid'){
-  if(draft?.id===id){
-   try{
-    if(draft.cart){
-     const ck='baytak-'+info.market+'-cart',cart=JSON.parse(localStorage.getItem(ck))
-     if(cart&&Object.keys(cart).length===draft.items.length&&draft.items.every(x=>cart[x.id]===x.qty))localStorage.removeItem(ck)
-    }
-    sessionStorage.removeItem(key)
-   }catch{}
-  }
-  return result(info.mode==='test'?'Test payment confirmed':'Payment confirmed',label+'. Keep this reference for your records.')
- }
- if(info.status==='expired'&&draft?.id===id)sessionStorage.removeItem(key)
- if(info.status==='expired')return result('Payment expired',label+'. Start again from your cart.')
  const cancelled=params.has('cancel')
- result(cancelled?'Checkout interrupted':'Checking payment',label+'. We have not confirmed payment. Check your provider before trying again.','<button id="check">Check status</button>'+(cancelled&&draft?.id===id?'<p><a href="payment.html">Resume checkout</a></p>':''))
- const t=n<6&&!cancelled?setTimeout(()=>status(id,n+1),3500):null
- $('#check').onclick=()=>{clearTimeout(t);status(id,6)}
- }catch{result('Confirmation unavailable','Keep reference '+id+' and contact Baytak before paying again.','<button id="check">Check again</button>');$('#check').onclick=()=>status(id,6)}
+ const start=Date.now()
+ let busy=false,done=false,timer
+ const elapsed=()=>Date.now()-start
+ const delay=()=>elapsed()<30000?3500:elapsed()<120000?8000:20000
+ const modal=document.createElement('dialog')
+ modal.className='receipt-modal'
+ modal.setAttribute('aria-labelledby','receipt-title')
+ page.innerHTML=''
+ page.append(modal)
+ modal.innerHTML=`<section class="receipt" data-state="waiting">
+  <button class="dismiss" type="button" aria-label="Close popup" title="Close popup">×</button>
+  <div class="seal" aria-hidden="true">
+   <svg viewBox="0 0 32 32"><g class="lock"><rect x="7" y="14" width="18" height="14" rx="4"/><path d="M11 14V9a5 5 0 0 1 10 0v5M16 20v2"/></g><path class="tick" d="m6 17 7 7 14-16"/><path class="notice" d="M16 7v11m0 6v.2"/></svg>
+  </div>
+  <div role="status" aria-live="polite" aria-atomic="true">
+   <h1 id="receipt-title" tabindex="-1" autofocus>Checking your payment</h1>
+   <p id="receipt-note">Please keep this page open. You only need to pay once.</p>
+  </div>
+  <div class="receipt-info">
+   <div id="receipt-total" hidden></div>
+   <span>Order reference</span><strong>${esc(id)}</strong>
+  </div>
+  <button id="check" disabled>Checking…</button>
+  <a id="resume" href="payment.html" hidden>Resume checkout</a>
+  <a class="back-store" href="./#cart">Return to store</a>
+ </section>`
+ const panel=$('.receipt'),titleNode=$('#receipt-title'),note=$('#receipt-note'),btn=$('#check')
+ function inline(){
+  $('.dismiss').hidden=true
+  page.replaceChildren(panel)
+  titleNode.focus()
+ }
+ if(typeof modal.showModal==='function'){
+  modal.onclose=inline
+  $('.dismiss').onclick=()=>modal.close()
+  modal.showModal()
+ }else inline()
+ function display(state,title,message){
+  panel.dataset.state=state
+  if(titleNode.textContent!==title)titleNode.textContent=title
+  if(note.textContent!==message)note.textContent=message
+ }
+ function finish(state,title,message){
+  done=true
+  clearTimeout(timer)
+  document.removeEventListener('visibilitychange',wake)
+  window.removeEventListener('online',wake)
+  display(state,title,message)
+  btn.hidden=true
+  $('#resume').hidden=true
+  $('.back-store').classList.add('primary')
+  titleNode.focus()
+ }
+ function wake(){
+  if(!document.hidden&&!cancelled&&!done)check()
+ }
+ function waiting(error){
+  const auto=!cancelled&&elapsed()<600000
+  if(cancelled)display('notice','Checkout interrupted','Check your payment provider before resuming.')
+  else if(!auto)display('notice','Confirmation still pending','Automatic checks have paused. Check the status or contact Baytak before paying again.')
+  else if(error)display('waiting','Confirmation unavailable','We’ll try again automatically. Please don’t pay again.')
+  else display('waiting','Checking your payment',elapsed()<30000?
+   'This page updates automatically. Please don’t pay again.':
+   'Confirmation is taking a little longer. We’re still checking. Please don’t pay again.')
+  btn.disabled=false
+  btn.textContent='Check status'
+  $('#resume').hidden=!(cancelled&&!error&&draft?.id===id)
+  if(auto&&!document.hidden)timer=setTimeout(wake,delay())
+ }
+ btn.onclick=check
+ async function check(){
+  if(done||busy)return
+  clearTimeout(timer)
+  busy=true
+  const button=$('#check')
+  if(button){button.disabled=true;button.textContent='Checking…'}
+  try{
+    const info=await api({action:'status',id})
+    const r=BaytakMarkets[info.market]
+    const total=$('#receipt-total')
+    total.hidden=false
+    total.textContent=(info.mode==='test'?'TEST · ':'')+format(r,info.cents)+' '+info.currency+' · '+names[info.method]
+    if(info.status==='paid'){
+     if(draft?.id===id){
+      try{
+       if(draft.cart){
+        const ck='baytak-'+info.market+'-cart',cart=JSON.parse(localStorage.getItem(ck))
+        if(cart&&Object.keys(cart).length===draft.items.length&&draft.items.every(x=>cart[x.id]===x.qty))localStorage.removeItem(ck)
+       }
+       sessionStorage.removeItem(key)
+      }catch{}
+     }
+     return finish('paid',info.mode==='test'?'Test payment confirmed':'Payment confirmed',
+      info.mode==='test'?'Your test payment was successful. No money was taken.':'Thank you for your order. Keep your reference for your records.')
+    }
+   if(info.status==='expired'){
+    try{if(draft?.id===id)sessionStorage.removeItem(key)}catch{}
+    return finish('notice','Payment expired','Start again from your cart.')
+   }
+   waiting(false)
+  }catch{
+   waiting(true)
+  }finally{busy=false}
+ }
+ document.addEventListener('visibilitychange',wake)
+ window.addEventListener('online',wake)
+ return check()
 }
 async function checkout(){
  if(params.has('order'))return status(params.get('order'))
