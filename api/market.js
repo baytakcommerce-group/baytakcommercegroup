@@ -6,7 +6,14 @@ const zipGB = /^(?!JE|GY|IM)(?:GIR ?0AA|[A-PR-UWYZ][A-HK-Y]?\d[\dA-Z]? ?\d[ABD-H
 module.exports = function handler(req,res){
   res.setHeader('Cache-Control','private, no-store, max-age=0')
   res.setHeader('Vercel-CDN-Cache-Control','no-store')
-  const geo=process.env.VERCEL==='1' ? req.headers['x-vercel-ip-country'] : null
+  const env=process.env
+  const detected=env.VERCEL==='1' ? req.headers['x-vercel-ip-country'] : null
+  // Optional QA simulation for Pakistan on the sandbox branch only.
+  const simulate=detected==='PK' && env.VERCEL_ENV==='preview' &&
+    env.VERCEL_GIT_COMMIT_REF==='baytak-payments-v1' &&
+    env.PAY_MODE==='test' && env.STRIPE_SECRET_KEY?.startsWith('sk_test_') &&
+    ['US','GB'].includes(env.BAYTAK_TEST_COUNTRY)
+  const geo=simulate ? env.BAYTAK_TEST_COUNTRY : detected
   const country=geo==='US'||geo==='GB'?geo:(/^[A-Z]{2}$/.test(geo||'')?'other':null)
   const respond=(status,data)=>res.status(status).json({country,...data})
   const fail=(status,error)=>respond(status,{error})
