@@ -156,7 +156,9 @@ function listing(title,list){
  }
  $('#filter').onchange=$('#sort').onchange=update;update()
 }
+let unavailable=new Set()
 function actions(p){
+ if(unavailable.has(p.id))return '<p class="unavailable">Out of stock</p>'
  return `<div class="actions"><button data-add="${p.id}">Add to Cart</button><button data-now="${p.id}">Buy Now</button></div>`
 }
 function detail(p){
@@ -431,6 +433,13 @@ document.addEventListener('click',async e=>{
  if('info'in d)panel('Privacy & terms','<p>Your store choice, wishlist and cart are saved in this browser. We check your IP country for local availability. We also check postal code, region and item details at checkout. Clear site data to remove them. For online payments Baytak stores order and delivery information and sends checkout details to Stripe or PayPal. WhatsApp or your email app receives the message details when you open a draft. A video provider may receive connection data when you play a video.</p><p>Choose WhatsApp or email to send your request. Only share the details needed for your order. Product images are illustrative. Confirm specifications, prices, delivery and return terms before purchasing.</p>')
 })
 route()
+fetch('/api/availability?market='+code,{cache:'no-store'}).then(r=>r.json()).then(x=>{
+ if(!Array.isArray(x.out)||localStorage.getItem('baytak-market')!==code)return
+ unavailable=new Set(x.out)
+ document.querySelectorAll('[data-now]').forEach(b=>{
+  if(unavailable.has(b.dataset.now))b.parentNode.textContent='Out of stock'
+ })
+}).catch(()=>{})
 return refreshGeo
 })
 

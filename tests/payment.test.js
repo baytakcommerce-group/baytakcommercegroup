@@ -13,7 +13,7 @@ const create=b=>tx(q=>pay.create(q,req(b.market),b,open))
 const get=async id=>(await db.query('SELECT * FROM baytak_orders WHERE id=$1',[id])).rows[0]
 test.before(async()=>{
  Object.assign(process.env,{PAY_MODE:'test',PAY_ORIGIN:'https://test.example',US_PRICING:'inclusive',GB_PRICING:'inclusive',PAY_DATABASE_URL:'postgresql://unused',STRIPE_SECRET_KEY:'sk_test_example',STRIPE_WEBHOOK_SECRET:'whsec_test',PAYPAL_CLIENT_ID:'test',PAYPAL_CLIENT_SECRET:'test',PAYPAL_WEBHOOK_ID:'test',VERCEL:'1',PAY_LIVE_CONFIRM:''})
- await db.exec(fs.readFileSync(__dirname+'/setup.sql','utf8'))
+ for(const f of ['setup.sql','../ops/upgrade.sql','../ops/test-only.sql'])await db.exec(fs.readFileSync(__dirname+'/'+f,'utf8'))
 })
 test.after(()=>db.close())
 test('Live charging blocked without explicit confirmation and quote-only market disabled',()=>{
@@ -86,10 +86,10 @@ test('Payment options and return page expose neither secrets nor buyer details',
  const saved=store.db
  store.db=()=>db
  try{
- const {id}=await create(sample())
+ const b=sample(),{id}=await create(b)
  const res={setHeader(){},status(s){this.code=s;return this},json(b){this.data=b}}
  for(const action of ['options','status']){
- await handler({method:'POST',headers:{origin:process.env.PAY_ORIGIN,'content-type':'application/json'},body:{action,id,market:'US'}},res)
+ await handler({method:'POST',headers:{origin:process.env.PAY_ORIGIN,'content-type':'application/json'},body:{action,id,market:'US',attempt:b.attempt}},res)
  assert.equal(res.code,200)
  assert.doesNotMatch(JSON.stringify(res.data),/sk_test|whsec|customer|buyer|secret/i)
  }

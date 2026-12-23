@@ -19,11 +19,11 @@ async function transaction(fn){
  catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}
  finally{c.release()}
 }
-async function rate(q,req){
+async function rate(q,req,bucket='checkout'){
  const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown').split(',')[0].trim()
  const r=await q.query(`INSERT INTO baytak_limits(k,n,until_at) VALUES($1,1,now()+interval '5 minutes')
  ON CONFLICT(k) DO UPDATE SET n=CASE WHEN baytak_limits.until_at<now() THEN 1 ELSE baytak_limits.n+1 END,
- until_at=CASE WHEN baytak_limits.until_at<now() THEN excluded.until_at ELSE baytak_limits.until_at END RETURNING n`,[hash(ip)])
+ until_at=CASE WHEN baytak_limits.until_at<now() THEN excluded.until_at ELSE baytak_limits.until_at END RETURNING n`,[hash(bucket+':'+ip)])
  if(Math.random()<0.05)await q.query('DELETE FROM baytak_limits WHERE until_at<now()')
  if(r.rows[0].n>18)fail(429,'Too many requests. Try again in five minutes.')
 }

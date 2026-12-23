@@ -13,14 +13,19 @@ module.exports=async(req,res)=>{
   }
   if(!process.env.PAY_DATABASE_URL)store.fail(503,'Online payments unavailable.')
   if(req.headers.origin!==process.env.PAY_ORIGIN)store.fail(403,'Use the official store domain.')
+  if(b.action==='quote'){
+   const data=require('./_lib/quote').calculate(req,b)
+   return res.status(200).json(data.breakdown)
+  }
   if(b.action==='status'){
    if(!/^BT-[a-f0-9]{28}$/.test(b.id))store.fail(400,'Invalid reference.')
-   const o=(await store.db().query('SELECT status,mode,market,currency,cents,method FROM baytak_orders WHERE id=$1 AND mode=$2',[b.id,provider.mode()])).rows[0]
+   const o=(await store.db().query('SELECT status,mode,market,currency,cents,method,stage,tracking,refunded FROM baytak_orders WHERE id=$1 AND mode=$2 AND attempt=$3',[b.id,provider.mode(),store.hash(String(b.attempt||''))])).rows[0]
    if(!o)store.fail(404,'Order not found.')
    return res.status(200).json(o)
   }
   if(b.action!=='create')store.fail(400,'Invalid request.')
   await store.rate(store.db(),req)
+  await store.transaction(q=>require('./_lib/operations').clean(q,provider.mode()))
   const result=await store.transaction(q=>payments.create(q,req,b))
   res.status(200).json(result)
  }catch(e){res.status(e.safe?e.status:503).json({error:e.safe||'Payment could not be opened. Check your order before retrying.'})}

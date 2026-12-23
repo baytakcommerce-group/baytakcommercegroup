@@ -3,7 +3,7 @@
 const $=s=>document.querySelector(s),page=$('#page')
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const key='bt-checkout',params=new URLSearchParams(location.search)
-const names={card:'Debit or credit card',paypal:'PayPal',stripe:'Stripe Checkout'}
+const names={free:'No payment required',card:'Debit or credit card',paypal:'PayPal',stripe:'Stripe Checkout'}
 const logos={card:'<svg viewBox="0 0 32 26" aria-hidden="true"><rect x="2" y="3" width="28" height="20" rx="4"/><path d="M2 9h28M7 17h5"/></svg>',paypal:'Pay<b>Pal</b>',stripe:'stripe'}
 const details={card:'Enter your card on a Stripe-hosted page.',paypal:'Sign in to PayPal to approve your purchase.',stripe:'Use Link for saved details when available, or pay by card.'}
 let draft
@@ -98,12 +98,14 @@ function status(id){
   const button=$('#check')
   if(button){button.disabled=true;button.textContent='Checking…'}
   try{
-    const info=await api({action:'status',id})
+    const info=await api({action:'status',id,attempt:sessionStorage.getItem('bt-access-'+id)||(draft?.id===id?draft.attempt:'')})
     const r=BaytakMarkets[info.market]
     const total=$('#receipt-total')
     total.hidden=false
     total.textContent=(info.mode==='test'?'TEST · ':'')+format(r,info.cents)+' '+info.currency+' · '+names[info.method]
     if(info.status==='paid'){
+     if(info.refunded>0)return finish('notice',info.refunded===info.cents?'Payment refunded':'Partial refund',format(r,info.refunded)+' refunded.')
+     if(info.stage==='review')return finish('notice','Payment received','We are reviewing availability. Please contact Baytak before paying again.')
      if(draft?.id===id){
       try{
        if(draft.cart){
@@ -118,7 +120,7 @@ function status(id){
     }
    if(info.status==='expired'){
     try{if(draft?.id===id)sessionStorage.removeItem(key)}catch{}
-    return finish('notice','Payment expired','Start again from your cart.')
+    return finish('notice',info.stage==='cancelled'?'Order cancelled':'Payment expired','Start again from your cart.')
    }
    waiting(false)
   }catch{
@@ -147,7 +149,7 @@ async function checkout(){
  const short=encodeURIComponent(note).length>1650
  const message=encodeURIComponent(short?'Hello Baytak, please send me a quote for the following order.':note)
  const rows=list.map(({product:p,qty})=>'<div class="item"><img alt="" src="'+esc(p.image)+'"><span>'+esc(p.name)+'<small>Qty '+qty+' · '+esc(p.id)+'</small></span><b>'+fmt(Math.round(r.prices[p.id]*100)*qty)+'</b></div>').join('')
- const choices=Object.keys(names).map(k=>'<label class="method"><input type="radio" name="method" value="'+k+'" '+(methods[k]?'':'disabled ')+(k===(draft.method||active[0])?'checked':'')+'><span class="logo '+k+'" aria-hidden="true">'+logos[k]+'</span><span><strong>'+names[k]+'</strong><small>'+details[k]+'</small>'+(!methods[k]?'<em>Currently unavailable</em>':'')+'</span></label>').join('')
+ const choices=['card','paypal','stripe'].map(k=>'<label class="method"><input type="radio" name="method" value="'+k+'" '+(methods[k]?'':'disabled ')+(k===(draft.method||active[0])?'checked':'')+'><span class="logo '+k+'" aria-hidden="true">'+logos[k]+'</span><span><strong>'+names[k]+'</strong><small>'+details[k]+'</small>'+(!methods[k]?'<em>Currently unavailable</em>':'')+'</span></label>').join('')
  page.innerHTML=`<div class="step"><a href="./#cart">Cart</a><i></i><a href="./${back}">Delivery</a><i></i><b>Payment</b></div>
  <h1>Review and pay</h1>
  ${online&&options.mode==='test'?'<div class="test">Test checkout · Use test credentials only. No real payment or shipment.</div>':''}
@@ -170,26 +172,51 @@ async function checkout(){
  if($('#copy'))$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(note);$('#copy').textContent='Copied'}catch{$('textarea').select()}}
  if(!online)return
  const button=$('#pay')
+ const summary=document.createElement('div')
+ summary.innerHTML='<label for="promo">Discount code (optional)</label><div class="row"><input id="promo" maxlength="32" autocomplete="off"><button id="apply">Apply</button></div><p id="fees"></p>'
+ button.before(summary)
+ let priced=false,price
+ const promo=$('#promo')
+ promo.value=draft.coupon||''
+ promo.disabled=!!draft.id
+ $('#apply').disabled=!!draft.id
+ async function reprice(){
+  priced=false;button.disabled=true;$('#apply').disabled=true;promo.disabled=true
+  $('#error').textContent=''
+  try{
+   const coupon=promo.value.toUpperCase().trim()
+   price=await api({...payload,action:'quote',coupon,customer:d})
+   $('#fees').textContent='Discount '+fmt(price.discount)+' · Shipping '+fmt(price.shipping)+(price.includedTax?' · Tax included '+fmt(price.includedTax):'')
+   $('.total b').textContent=fmt(price.total)+' '+r.currency
+   draft.coupon=coupon;priced=true
+  }catch{$('#error').textContent='Unable to confirm pricing. Check the code and address or request a quote.'}
+  promo.disabled=!!draft.id;$('#apply').disabled=!!draft.id;update()
+ }
+ promo.oninput=()=>{priced=false;button.disabled=true;button.textContent='Apply code to update total'}
+ $('#apply').onclick=reprice
  function update(){
   const choice=$('input:checked:not(:disabled)')
-  button.disabled=!choice
-  button.textContent=choice?'Continue to '+(choice.value==='card'?'card payment':names[choice.value])+' →':'Choose a payment method'
+  button.disabled=!choice||!priced
+  button.textContent=priced&&price.total===0?'Place order':choice?'Continue to '+(choice.value==='card'?'card payment':names[choice.value])+' →':'Choose a payment method'
  }
- if(draft.id)document.querySelectorAll('input').forEach(x=>{if(x.value!==draft.method)x.disabled=true})
- document.querySelectorAll('input').forEach(x=>x.onchange=update)
- update()
+ if(draft.id)document.querySelectorAll('input[type=radio]').forEach(x=>{if(x.value!==draft.method)x.disabled=true})
+ document.querySelectorAll('input[type=radio]').forEach(x=>x.onchange=update)
+ await reprice()
  button.onclick=async()=>{
+  if(!priced)return
+  promo.disabled=true;$('#apply').disabled=true
   const method=$('input:checked').value
   button.disabled=true;button.textContent='Opening secure checkout…'
   try{
-   const result=await api({...payload,action:'create',method,attempt:draft.attempt,customer:d})
+   const result=await api({...payload,action:'create',coupon:draft.coupon,total:price.total,method,attempt:draft.attempt,customer:d})
    if(!/^BT-[a-f0-9]{28}$/.test(result.id))throw Error('Invalid reference.')
+   sessionStorage.setItem('bt-access-'+result.id,draft.attempt)
    draft.id=result.id;draft.method=method;sessionStorage.setItem(key,JSON.stringify(draft))
    if(!result.url)return location.replace('payment.html?order='+result.id)
    const url=new URL(result.url)
    if(!['https://checkout.stripe.com','https://www.paypal.com','https://www.sandbox.paypal.com'].includes(url.origin))throw Error('Unable to open checkout.')
    location.assign(url.href)
-  }catch(e){$('#error').textContent='Could not start payment. Check for an existing checkout or contact Baytak before retrying.';update()}
+  }catch(e){promo.disabled=!!draft.id;$('#apply').disabled=!!draft.id;$('#error').textContent=e.message.startsWith('Out of stock')?e.message:'Could not start payment. Check for an existing checkout or contact Baytak before retrying.';update()}
  }
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

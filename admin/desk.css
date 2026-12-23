@@ -1,0 +1,10 @@
+body{background:#f4f7fc;color:#132846;font:15px/1.55 system-ui}body [hidden]{display:none!important}header,nav,#controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#fff;border-bottom:1px solid #dbe3ef;padding:18px 5%;font-size:24px;font-weight:750}header small,#who{font-size:14px;color:#516481;font-weight:500}#who{margin-left:auto}main{max-width:1320px;margin:auto;padding:36px 4%}
+#login{width:min(100%,416px);margin:7vh auto 24px;background:white;padding:36px;border:1px solid #dee6f4;box-shadow:0 18px 50px #1023490d;border-radius:22px}
+h1{font-size:30px;letter-spacing:-1px;margin:20px 0 10px}input,button{font:inherit;padding:10px 14px;border-radius:10px;background:white;color:#16315b;border:1px solid #cdd9eb}
+button{cursor:pointer;font-weight:600}button:hover,button.active,#login button{background:#1555e7;color:white;border-color:#1555e7}
+#login input,#login button{display:block;width:100%;margin:10px 0 18px}#login p{margin:0 0 22px;color:#627590}
+#grid{background:white;border-radius:16px;overflow:auto;max-height:65vh;margin-top:20px;box-shadow:0 6px 24px #223f7810}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:14px;text-align:left;vertical-align:top;border-bottom:1px solid #e2e9f4}th{position:sticky;top:0;background:#e7efff;color:#344f82;white-space:nowrap}
+td{min-width:100px;max-width:300px;overflow-wrap:anywhere;white-space:pre-line}td:first-child{min-width:190px;font-weight:600}td button{font-size:13px;padding:6px 10px;margin:2px;white-space:nowrap}#msg{font-weight:600;color:#943a14;text-align:center;margin:20px 0}nav{gap:8px}button:disabled{opacity:.5;cursor:wait}
+details{font-weight:400;cursor:pointer}summary{color:#1555e7}

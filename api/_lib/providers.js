@@ -5,7 +5,7 @@ function config(market,webhook=false){
  if(!['US','GB'].includes(market))fail(400,'Invalid market.')
  const val=k=>process.env[k]
  const origin=process.env.PAY_ORIGIN
- const ready=!!((webhook||process.env[market+'_PRICING']==='inclusive')&&process.env.PAY_DATABASE_URL&&/^https:\/\/[\w.-]+$/.test(origin||'')&&(mode()==='test'||live()&&process.env.PAY_LIVE_CONFIRM==='PRICES_STOCK_AND_SHIPPING_VERIFIED'))
+ const ready=!!((webhook||process.env[market+'_PRICING']==='inclusive')&&process.env.PAY_DATABASE_URL&&/^https:\/\/[\w.-]+$/.test(origin||'')&&(mode()==='test'||live()&&process.env.VERCEL_ENV==='production'&&!process.env.BAYTAK_TEST_COUNTRY&&process.env.BAYTAK_MANUAL_APPROVED==='yes'&&process.env.PAY_LIVE_CONFIRM==='PRICES_STOCK_AND_SHIPPING_VERIFIED'))
  const stripeKey=val('STRIPE_SECRET_KEY'),stripeHook=val('STRIPE_WEBHOOK_SECRET')
  const ppId=val('PAYPAL_CLIENT_ID'),ppKey=val('PAYPAL_CLIENT_SECRET'),ppHook=val('PAYPAL_WEBHOOK_ID')
  const stripeOn=!!(ready&&stripeHook&&stripeKey?.startsWith(live()?'sk_live_':'sk_test_'))
@@ -35,7 +35,7 @@ async function start(o,c){
  const label='Baytak '+o.id
  let external,url
  if(o.method!=='paypal'){
-  const s=await stripe(c).checkout.sessions.create({mode:'payment',allowed_payment_method_types:o.method==='card'?['card']:['card','link'],customer_email:o.customer.email,client_reference_id:o.id,metadata:{order:o.id,market:o.market,method:o.method},payment_intent_data:{metadata:{order:o.id}},line_items:[{quantity:1,price_data:{currency:o.currency.toLowerCase(),unit_amount:o.cents,product_data:{name:label}}}],success_url:back,cancel_url:cancel},{idempotencyKey:o.id})
+  const s=await stripe(c).checkout.sessions.create({mode:'payment',expires_at:Math.floor(Date.now()/1000)+1920,adaptive_pricing:{enabled:false},payment_method_types:o.method==='card'?['card']:['card','link'],customer_email:o.customer.email,client_reference_id:o.id,metadata:{order:o.id,market:o.market,method:o.method},payment_intent_data:{metadata:{order:o.id}},line_items:[{quantity:1,price_data:{currency:o.currency.toLowerCase(),unit_amount:o.cents,product_data:{name:label}}}],success_url:back,cancel_url:cancel},{idempotencyKey:o.id})
   external=s.id;url=s.url
  }else if(o.method==='paypal'){
   const pp=await paypal(c),d=o.customer
@@ -76,6 +76,6 @@ async function event(c,method,request){
  const result=await pp('/v1/notifications/verify-webhook-signature',{auth_algo:h('paypal-auth-algo'),cert_url:h('paypal-cert-url'),transmission_id:h('paypal-transmission-id'),transmission_sig:h('paypal-transmission-sig'),transmission_time:h('paypal-transmission-time'),webhook_id:c.ppHook,webhook_event:e})
  if(result.verification_status!=='SUCCESS')throw Error('Invalid signature')
  if(e.event_type==='CHECKOUT.ORDER.APPROVED')return {external:e.resource.id,pp}
- if(e.event_type==='PAYMENT.CAPTURE.COMPLETED')return {external:e.resource.supplementary_data?.related_ids?.order_id,pp}
+ if(e.event_type==='PAYMENT.CAPTURE.COMPLETED')return {captured:true,external:e.resource.supplementary_data?.related_ids?.order_id,pp}
 }
-module.exports={mode,config,start,capture,event,paypal,safeRedirect}
+module.exports={stripe,mode,config,start,capture,event,paypal,safeRedirect}
