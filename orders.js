@@ -18,7 +18,20 @@ function orderRequest(list,d,verified,region){
  const body=['Hello Baytak '+region.label+',','I would like to order the following products.',...lines,'Product subtotal '+region.currency+' '+(verified.cents/100).toFixed(2),'','Delivery details',d.name,d.email,d.phone,d.address,d.unit,[d.city,d.state,d.zip].filter(Boolean).join(', '),region.name,d.notes?'Notes: '+d.notes:'','Please confirm availability, final costs and the delivery date.'].join('\r\n')
  return {body,link:'mailto:'+verified.recipient+'?subject=Baytak%20'+region.label+'%20order%20request&body='+encodeURIComponent(body)}
 }
-function launchBaytak(run){
+let published=[],brand={}
+async function loadWorkspace(){
+ const r=await fetch('/api/catalog',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+ if(!r.ok)throw Error('Store update unavailable')
+ const j=await r.json()
+ const old=new Map(products.map(p=>[p.id,p]))
+ products.splice(0,products.length,...j.items.map(p=>({...old.get(p.id),...p})))
+ for(const k of ['US','GB'])BaytakMarkets[k].prices=j.prices[k]
+ store.categories=j.categories
+ published=j.content
+ brand=j.design
+}
+async function launchBaytak(run){
+ try{await loadWorkspace()}catch{console.warn('Showing cached catalogue. Checkout will recheck availability.')}
  const chooser=document.querySelector('#countries')
  const options=chooser.querySelector('.choices')
  let current='',remembered='',detected='pending',onGeo=()=>{}

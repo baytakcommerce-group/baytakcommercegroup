@@ -16,7 +16,7 @@
   const j=await r.json()
   if(!r.ok)throw Error(j.error||'Action failed.')
   user=j.user
-  $('#who').textContent=j.mode.toUpperCase()+' · '+user.name+' / '+user.role
+  $('#who').textContent=j.mode.toUpperCase()+' · Owner'
   clearTimeout(idle);idle=setTimeout(()=>location.reload(),900000)
   return j.data
  }
@@ -26,16 +26,134 @@
  function rows(columns){
   const t=add($('#grid'),'table');row(add(t,'thead'),columns,true);return add(t,'tbody')
  }
+ let stats
+ const panel=(op,params={})=>api('workspace',{op,...params})
+ const titles={events:'Manual follow-up',ai:'Store checks',addons:'Integration register','phone-app':'Desktop & mobile',industries:'Industry guides',emails:'Email log',whatsapp:'WhatsApp log'}
+ const label=k=>titles[k]||Admin.tabs[k]?.label.replaceAll('&amp;',' & '.trim())||k
+ const grid=()=>$('#grid')
+ function sidebar(){
+  const nav=$('nav'),scroll=nav.scrollTop
+  nav.replaceChildren()
+  for(const group of Admin.navGroups){
+   const entries=group.items.concat(group.items.includes('orders')?['events']:[]).filter(k=>{
+    if(workspaceFields[k])return stats.rights[k]
+    if(user.role==='accountant')return ['dashboard','analytics','inventory','accounting','phone-app','ai'].includes(k)
+    if(user.role==='support')return !['archive','analytics','accounting'].includes(k)
+    return true
+   })
+   if(!entries.length)continue
+   add(nav,'strong',group.name.replaceAll('&amp;','&'))
+   for(const k of entries){
+    const btn=button(nav,label(k),()=>{offset=0;filter='';load(k)})
+    btn.classList.toggle('active',view===k)
+    const icon=Admin.glyphs[Admin.tabs[k]?.icon]||Admin.glyphs.dashboard
+    btn.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none">'+icon+'</svg>')
+   }
+  }
+  nav.scrollTop=scroll
+ }
+ function note(text){return add(grid(),'p',text)}
+ function overview(){
+  const board=add(grid(),'div');board.className='board'
+  for(const s of stats.stock){
+   const t=stats.totals.find(x=>x.market===s.market)
+   const card=add(board,'article')
+   add(card,'small',s.market==='US'?'UNITED STATES   /   USD':'UNITED KINGDOM   /   GBP')
+   add(card,'h2',t?money(t.net,t.currency):s.units+' units')
+   if(t)add(card,'p',t.paid+' paid orders · '+t.waiting+' to ship')
+   add(card,'p',s.items+' inventory records · '+s.empty+' out of stock')
+   button(card,'View stock',()=>load('inventory'))
+  }
+  if(user.role!=='accountant'){
+   add(grid(),'h2','Recent orders')
+   const t=rows(['Reference','Market','Status','Total'])
+   for(const o of stats.recent||[])row(t,[o.id,o.market,o.status+' · '+o.stage,money(o.cents,o.currency)])
+  }
+ }
+ const help={products:'Use USD or GBP for the markets where this item is sold. Leave the other blank. New stock starts at zero. Enter a category exactly as listed.',settings:'One configuration per market. Enter amounts like 4.99. Included tax is a breakdown only. Enable to override the environment rules.',media:'Save image links. Copy the path into a product or category to use it.',coupons:'One uppercase code per checkout. Discounts apply before shipping.',contact:'Manual inquiry records.',emails:'Manual records only. Nothing is sent here.',whatsapp:'Manual records only. Nothing is sent here.',newsletter:'Record consent before adding a subscriber. No campaigns are sent.',addons:'Track service setup. Do not enter credentials.',redirects:'Internal storefront links only. Example #deals to #budget.',profile:'Your display details. Your access key is managed separately.',collections:'Use comma-separated SKUs.',reviews:'Publish only genuine reviews with permission.'}
+ function editor(record){
+  const box=$('#editor'), data=record?.data||{}
+  box.replaceChildren()
+  const form=add(box,'form')
+  add(form,'h2',(record?'Edit ':'New ')+label(view))
+  const inputs={}
+  function field(key){
+   const k=key.replace('?','')
+   const options={market:['US','GB'],status:['Open','In progress','Done'],rating:['5','4','3','2','1']}[k]
+   const cap={id:'SKU',usd:'US price ($)',gbp:'UK price (£)',gallery:'Gallery paths, comma separated',image:'Image path or HTTPS URL',freeAt:'Free delivery from',taxRates:'Included tax in basis points, e.g. NY:800',quoteOnly:'Quote-only SKUs',exclude:'Excluded regions',noPOBox:'Block PO boxes',accent:'Accent colour #RRGGBB',name:view==='coupons'?'Code':'Name'}[k]
+   const wrap=add(form,'label',(cap||k[0].toUpperCase()+k.slice(1))+(key.endsWith('?')?' (optional)':''))
+   const el=add(wrap,options?'select':['message','notes','description','gallery'].includes(k)?'textarea':'input')
+   if(options)for(const v of options)add(el,'option',v).value=v
+   if(['published','consent','enabled','noPOBox'].includes(k)){el.type='checkbox';el.checked=!!data[k]}
+   else{
+    el.value=k==='id'?record?.id||'':data[k]??options?.[0]??(k==='shipping'?'0':'')
+    el.required=!key.endsWith('?')
+   }
+   if(record&&(k==='id'||k==='market'||k==='name'&&['coupons'].includes(view)))el.disabled=true
+   inputs[k]=el
+  }
+  if(view==='products')field('id')
+  workspaceFields[view].split(' ').forEach(field)
+  const error=add(form,'p');error.setAttribute('role','alert')
+  const save=add(form,'button','Save changes');save.className='active'
+  button(form,'Cancel',()=>box.close())
+  form.onsubmit=async e=>{
+   e.preventDefault();save.disabled=true
+   const data=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.type==='checkbox'?v.checked:v.value.trim()]))
+   const key=record?.id||data.id
+   try{await panel('save',{section:view,key,revision:record?.revision??-1,data});box.close();await load(view)}
+   catch(err){error.textContent=err.message;save.disabled=false}
+  }
+  box.showModal()
+ }
+ async function change(op,r){
+  if(!confirm((op==='remove'?'Archive ':'Restore ')+r.id+'?'))return
+  await load(view,'workspace',{op,section:r.section||view,key:r.id,revision:r.revision})
+ }
+ function records(data,bar){
+  const rights=stats.rights[view]
+  if(help[view])note(help[view])
+  if(rights.edit&&!(view==='profile'&&data.length))button(bar,'+ New',()=>editor()).className='active'
+  const input=add(bar,'input');input.placeholder='Search records'
+  const t=rows(['Record','Details','Actions'])
+  input.oninput=()=>{for(const tr of t.rows)tr.hidden=!tr.textContent.toLowerCase().includes(input.value.trim().toLowerCase())}
+  for(const r of data){
+   const d=r.data
+   const details=view==='products'?[d.category,d.usd?'$'+d.usd:'',d.gbp?'£'+d.gbp:''].filter(Boolean).join(' · '):Object.entries(d).filter(([k,v])=>v!==''&&k!=='name').map(([k,v])=>k+': '+String(v).slice(0,220)).join('\n')
+   const cells=row(t,[(d.name||d.email||d.source||r.id)+(view==='products'?'\n'+r.id:''),details,''])
+   if(d.image){const im=add(cells[0],'img');im.loading='lazy';im.referrerPolicy='no-referrer';im.src=d.image.startsWith('https:')?d.image:'/'+d.image;im.alt=''}
+   if(rights.edit)button(cells[2],'Edit',()=>editor(r))
+   if(rights.remove&&!(view==='categories'&&r.id.startsWith('cat-')))button(cells[2],'Archive',()=>change('remove',r))
+  }
+  if(!data.length)note('No records yet.')
+ }
  function render(data){
   const manager=['owner','manager'].includes(user.role)
-  $('nav').replaceChildren();$('#controls').replaceChildren();$('#grid').replaceChildren()
-  $('#title').textContent=labels[view]
-  for(const [key,label] of Object.entries(labels)){
-   if(user.role==='accountant'&&!['summary','inventory'].includes(key)||key==='summary'&&user.role==='support')continue
-   button($('nav'),label,()=>{offset=0;filter='';load(key)}).classList.toggle('active',view===key)
-  }
+  sidebar();$('#controls').replaceChildren();grid().replaceChildren()
+  $('#title').textContent=label(view)
   const bar=$('#controls')
   button(bar,'Refresh',()=>load(view))
+  if(view==='dashboard')return overview()
+  if(view==='phone-app')return note('Open this workspace in Chrome and create a shortcut to this page. The shortcut requires a connection. Push alerts are not configured.')
+  if(view==='ai'){
+   note('Rule-based checks · No customer data sent to an AI provider.')
+   for(const s of stats.stock)note(s.market+' · '+s.empty+' out of stock')
+   for(const t of stats.totals)note(t.market+' · '+t.waiting+' orders awaiting dispatch')
+   return
+  }
+  if(view==='analytics'){
+   const t=rows(['UTC date','Method','Orders','Gross','Refunds','Net'])
+   for(const d of data)row(t,[d.day,d.method,d.orders,...[d.gross,d.refunded,d.net].map(x=>money(x,d.currency))])
+   return
+  }
+  if(view==='archive'){
+   const t=rows(['Section','Record','Archived','Actions'])
+   for(const r of data)button(row(t,[label(r.section),r.id,new Date(r.updated).toLocaleString(),''])[3],'Restore',()=>change('restore',r))
+   return
+  }
+  if(workspaceFields[view])return records(data,bar)
+
+
   if(view==='orders'){
    const input=add(bar,'input');input.placeholder='Exact order reference';input.value=filter
    button(bar,'Find',()=>{offset=0;filter=input.value.trim();load(view)})
@@ -91,13 +209,24 @@
   loading=true;$('#msg').textContent='Working…'
   try{
    const saved=action?await api(action,args):null
-   const data=await api(tab,{offset,id:filter})
+   if(!stats||['dashboard','products','ai','inventory'].includes(tab)||action){
+    stats=await panel('overview')
+    for(const [id,name] of stats.names)names.set(id,name)
+   }
+   let data=[]
+   if(tab==='dashboard'&&user.role!=='accountant')stats.recent=(await api('orders',{offset:0})).slice(0,6)
+   else if(workspaceFields[tab])data=await panel('list',{section:tab})
+   else if(['analytics','archive'].includes(tab))data=await panel(tab)
+   else if(['orders','events','inventory','accounting'].includes(tab))data=await api(tab==='accounting'?'summary':tab,{offset,id:filter})
    view=tab;$('#login').hidden=true;$('#app').hidden=false;$('#exit').hidden=false
    render(data);$('#msg').textContent=saved?.state?'Refund status: '+saved.state:''
+   $('nav').classList.remove('expanded')
   }catch(e){$('#msg').textContent=e.message}
   finally{loading=false}
  }
- $('#login').onsubmit=e=>{e.preventDefault();token=$('#token').value.trim();$('#token').value='';load('inventory')}
+
+
+ $('#login').onsubmit=e=>{e.preventDefault();token=$('#token').value.trim();$('#token').value='';load('dashboard')}
  $('#exit').onclick=()=>location.reload()
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()

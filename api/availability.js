@@ -9,6 +9,6 @@ module.exports=async(req,res)=>{
    await require('./_lib/operations').clean(q,mode)
    return (await q.query('SELECT sku FROM bt_inventory WHERE mode=$1 AND market=$2 AND available>0',[mode,m])).rows.map(i=>i.sku)
   })
-  res.json({out:Object.keys(require('../markets')[m].prices).filter(id=>!available.includes(id))})
+  res.json({out:Object.keys((await require('./_lib/panel').snapshot(store.db(),mode,true)).prices[m]).filter(id=>!available.includes(id))})
  }catch{res.status(503).json({error:'Stock unavailable'})}
 }

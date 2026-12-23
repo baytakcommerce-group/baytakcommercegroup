@@ -1,0 +1,10 @@
+{
+ "name":"Baytak Admin",
+ "short_name":"Baytak",
+ "start_url":"/admin/index.html",
+ "scope":"/admin/",
+ "display":"standalone",
+ "theme_color":"#1453e8",
+ "background_color":"#f6f8fc",
+ "icons":[{"src":"/mark.svg","sizes":"any","type":"image/svg+xml"}]
+}

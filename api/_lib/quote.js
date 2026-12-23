@@ -20,7 +20,7 @@ function quote(data,body,rules={}){
 }
 function calculate(req,b){
  const data=require('./store').validate(req,b)
- const config=JSON.parse(process.env['RULES_'+data.market]||'{}')
+ const config=req.pricing?.rules[data.market]??JSON.parse(process.env['RULES_'+data.market]||'{}')
  const breakdown=quote(data,b,config)
  return {...data,cents:breakdown.total,breakdown}
 }

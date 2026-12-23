@@ -1,5 +1,20 @@
 launchBaytak(function(products,region,openRegions,geo){
 const $=s=>document.querySelector(s), main=$('main'), modal=$('#panel');
+const extras=published.filter(x=>!['reviews','redirects'].includes(x.section))
+const design=brand[region.code]||{}
+if(design.announcement){
+ const msg=document.createElement('div');msg.textContent=design.announcement
+ msg.style.cssText='text-align:center;padding:12px;background:#eaf2ff;color:#132846'
+ document.body.prepend(msg)
+}
+if(design.accent)document.documentElement.style.setProperty('--blue',design.accent)
+if(extras.length){
+ const menu=document.createElement('nav');menu.className='wrap block'
+ for(const x of extras){
+  const a=document.createElement('a');a.href='#read/'+x.id;a.textContent=x.name;a.style.marginRight='20px';menu.append(a)
+ }
+ document.body.append(menu)
+}
 const uk=region.code==='GB',salesEmail=region.email,code=region.code
 const only='Available for orders in the '+region.label+' only.'
 const currency=new Intl.NumberFormat(region.locale,{style:'currency',currency:region.currency})
@@ -288,7 +303,14 @@ function route(){
  let [key,arg]=location.hash.slice(1).split('/')
  let query='';try{query=decodeURIComponent(arg||'')}catch{}
  $('#search input').value=key==='search'?query:''
- if(key==='cart')basket()
+ const jump=published.find(x=>x.section==='redirects'&&x.source===location.hash)
+ if(jump){location.replace(jump.target);return}
+ const article=extras.find(x=>x.id===arg)
+ if(key==='read'&&article){
+  if(article.section==='collections')listing(article.name,products.filter(p=>article.skus.split(',').map(x=>x.trim()).includes(p.id)))
+  else main.innerHTML='<article class="wrap block"><h1>'+esc(article.name)+'</h1><p style="white-space:pre-line">'+esc(article.description)+'</p></article>'
+ }
+ else if(key==='cart')basket()
  else if(key==='checkout')checkout(arg,location.hash.split('/')[2])
  else if(key==='item')find(arg)?detail(find(arg)):wrongStore()
  else if(key==='cat'&&/^\d+$/.test(arg)&&cats[arg])listing(cats[arg].name,products.filter(p=>p.category===cats[arg].name))
@@ -300,8 +322,11 @@ function route(){
  else if(key==='picks')listing('Baytak top picks',picks)
  else if(key==='weekend')listing('The weekend edit',weekends)
  else if(!$('#departments')||!(key==='departments'||/^dept-\d+$/.test(key)))home()
+ if(key==='item'&&find(arg))for(const review of published.filter(x=>x.section==='reviews'&&x.sku===arg)){
+  const p=document.createElement('p');p.className='wrap block';p.textContent=review.name+' · '+review.rating+'/5 — '+review.message;main.append(p)
+ }
  helpDesk.refresh()
- document.title=(main.querySelector('h1')?.innerText.replace(/\n/g,' ')||'Shop')+' | Baytak Commerce Group'
+ document.title=(main.querySelector('h1')?.textContent.replace(/\n/g,' ')||'Shop')+' | Baytak Commerce Group'
  sync()
  main.querySelectorAll('[data-add],[data-now],[data-set]').forEach(b=>{b.setAttribute('aria-disabled',String(!domestic()));b.title=domestic()?'':helpText()})
  window.scrollTo(0,0);activeLink=null;requestAnimationFrame(refreshBar)
@@ -442,4 +467,3 @@ fetch('/api/availability?market='+code,{cache:'no-store'}).then(r=>r.json()).the
 }).catch(()=>{})
 return refreshGeo
 })
-

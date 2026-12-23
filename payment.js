@@ -134,11 +134,13 @@ function status(id){
 async function checkout(){
  if(params.has('order'))return status(params.get('order'))
  if(!draft||Date.now()-draft.created>1800000||!['US','GB'].includes(draft.market)||localStorage.getItem('baytak-market')!==draft.market)return result('Review your cart','Enter your delivery details to start a new payment.')
+ await loadWorkspace()
  const r=BaytakMarkets[draft.market],d=draft.customer
  const payload={market:r.code,destination:r.code,items:draft.items,cents:draft.cents,postal:d.zip,state:d.state||''}
  const verified=await marketRequest(payload)
  if(verified.error||verified.country!==r.code||verified.cents!==draft.cents||verified.recipient!==r.email)return result('Checkout unavailable','Please check your location, delivery details and current item prices.')
  const list=draft.items.map(x=>({product:products.find(p=>p.id===x.id),qty:x.qty}))
+ if(list.some(x=>!x.product))return result('Cart changed','Please review your cart before checking out.')
  const fmt=n=>format(r,n)
  const options=await api({action:'options',market:r.code}).catch(()=>({methods:{}}))
  const methods=options.methods,active=Object.keys(names).filter(k=>methods[k])

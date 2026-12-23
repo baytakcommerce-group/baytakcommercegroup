@@ -30,7 +30,7 @@ async function rate(q,req,bucket='checkout'){
 function validate(req,body){
  let verified
  const res={setHeader(){},status(code){this.code=code;return this},json(v){verified=v}}
- require('../market')({headers:req.headers,method:'POST',body},res)
+ require('../market').validate({pricing:req.pricing,headers:req.headers,method:'POST',body},res)
  if(res.code!==200)fail(res.code||400,'Check your store, delivery address and current product prices.')
  if(!Number.isSafeInteger(verified.cents)||verified.cents<1||verified.cents>99999999)fail(422,'Unsupported amount.')
  const customer={}

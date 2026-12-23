@@ -6,7 +6,9 @@ function authenticate(header){
  const key=/^Bearer ([a-f0-9]{64})$/.exec(header||'')?.[1]
  if(!key)return null
  const digest=Buffer.from(store.hash(key),'hex')
- const user=JSON.parse(process.env.BAYTAK_STAFF||'[]').find(x=>/^[a-f0-9]{64}$/.test(x.hash)&&timingSafeEqual(digest,Buffer.from(x.hash,'hex')))
+ const configured=JSON.parse(process.env.BAYTAK_STAFF||'[]')
+ if(!Array.isArray(configured)||configured.length!==1)return
+ const user=configured.find(x=>x?.role==='owner'&&/^[a-f0-9]{64}$/.test(x.hash)&&timingSafeEqual(digest,Buffer.from(x.hash,'hex')))
  if(user)return {name:user.name,role:user.role}
 }
 function authorize(role,action){
@@ -22,7 +24,7 @@ async function run(q,b,user){
  case 'summary':return (await q.query(`SELECT currency,count(*) orders,sum(cents-refunded) net FROM baytak_orders WHERE mode=$1 AND status='paid' GROUP BY currency`,[mode])).rows
  case 'inventory':return (await q.query('SELECT market,sku,available FROM bt_inventory WHERE mode=$1 ORDER BY market,sku',[mode])).rows
  case 'set':{
-  if(!Number.isInteger(b.qty)||b.qty<0||b.qty>100000||!['GB','US'].includes(b.market)||!Object.hasOwn(require('../markets')[b.market].prices,b.sku))fail(422,'Invalid stock.')
+  if(!Number.isInteger(b.qty)||b.qty<0||b.qty>100000||!['GB','US'].includes(b.market)||typeof b.sku!=='string'||!/^[A-Z0-9]{1,32}$/.test(b.sku))fail(422,'Invalid stock.')
   const r=await q.query(`UPDATE bt_inventory SET available=$4 WHERE mode=$1 AND market=$2 AND sku=$3 AND available=$5 RETURNING sku`,[mode,b.market,b.sku,b.qty,b.previous])
   if(!r.rows.length)fail(409,'Stock changed. Refresh first.')
   await ops.log(q,null,b.sku+' stock '+b.previous+' → '+b.qty,name,randomUUID())
@@ -55,9 +57,15 @@ module.exports=async(req,res)=>{
  try{
   if(req.method!=='POST'||!process.env.PAY_ORIGIN||req.headers.origin!==process.env.PAY_ORIGIN||!/^application\/json\b/.test(req.headers['content-type']||''))fail(403,'Access denied.')
   if(!['test','live'].includes(p.mode())||p.mode()==='live'&&process.env.VERCEL_ENV!=='production')fail(503,'Admin unavailable.')
+  const panel=require('./_lib/panel')
   const user=authenticate(req.headers.authorization)
   if(!user){await store.rate(store.db(),req,'staff');fail(401,'Access denied.')}
   const b=req.body||{}
+  if(b.action==='workspace'){
+   if(Buffer.byteLength(JSON.stringify(b))>40000)fail(413,'Record too large.')
+   const data=await store.transaction(q=>panel.run(q,b,user,p.mode()))
+   return res.status(200).json({user,mode:p.mode(),data})
+  }
   authorize(user.role,b.action)
   if(b.action==='inventory'||b.action==='orders')await store.transaction(q=>ops.clean(q,p.mode()))
   const data=b.action==='refund'?await refund(store.transaction,b,user.name,user.role):await store.transaction(q=>run(q,b,user))

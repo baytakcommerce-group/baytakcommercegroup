@@ -1601,3 +1601,4 @@ const products = [
     ]
   }
 ];
+if(typeof module!=='undefined')module.exports={products,store}

@@ -3,7 +3,15 @@ const regions = require('../markets.js')
 const states = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '))
 const zipUS = /^(?!00000)\d{5}(?:-\d{4})?$/
 const zipGB = /^(?!JE|GY|IM)(?:GIR ?0AA|[A-PR-UWYZ][A-HK-Y]?\d[\dA-Z]? ?\d[ABD-HJLNP-UW-Z]{2})$/
-module.exports = function handler(req,res){
+module.exports = async function handler(req,res){
+ if(req.method!=='POST')return validate(req,res)
+ try{
+  const snap=await require('./_lib/panel').snapshot(require('./_lib/store').db(),process.env.PAY_MODE,true)
+  return validate({...req,pricing:snap},res)
+ }catch{return res.status(503).json({error:'Pricing unavailable.'})}
+}
+module.exports.validate=validate
+function validate(req,res){
   res.setHeader('Cache-Control','private, no-store, max-age=0')
   res.setHeader('Vercel-CDN-Cache-Control','no-store')
   const env=process.env
@@ -24,7 +32,7 @@ module.exports = function handler(req,res){
   let body=req.body
   if(typeof body==='string'){try{body=JSON.parse(body)}catch{return fail(400,'format')}}
   if(!body||country!==body.market||body.destination!==country)return fail(403,'location')
-  const market=regions[country]
+  const market={...regions[country],prices:req.pricing?.prices[country]??regions[country].prices}
   const postal=typeof body.postal==='string'?body.postal.trim().toUpperCase():''
   if(country==='US'?(!zipUS.test(postal)||!states.has(body.state)):!zipGB.test(postal))return fail(422,'address')
   if(!Array.isArray(body.items)||body.items.length<1||body.items.length>Object.keys(market.prices).length)return fail(400,'items')

@@ -53,7 +53,12 @@ test('Fulfilment state machine and duplicate shipping prevention',async()=>{
 })
 test('Role policy, correct key and customer redaction',async()=>{
  process.env.BAYTAK_STAFF=JSON.stringify([{name:'staff',role:'support',hash:store.hash('a'.repeat(64))}])
- assert.equal(admin.authenticate('Bearer '+'a'.repeat(64)).role,'support')
+ assert.equal(admin.authenticate('Bearer '+'a'.repeat(64)),undefined)
+ const owner={role:'owner',name:'owner',hash:store.hash('a'.repeat(64))}
+ process.env.BAYTAK_STAFF=JSON.stringify([owner,owner])
+ assert.equal(admin.authenticate('Bearer '+'a'.repeat(64)),undefined)
+ process.env.BAYTAK_STAFF=JSON.stringify([owner])
+ assert.equal(admin.authenticate('Bearer '+'a'.repeat(64)).role,'owner')
  assert.equal(admin.authenticate('Bearer '+'b'.repeat(64)),undefined)
  for(const key of ['advance','set','summary','cancel','staff'])assert.throws(()=>admin.authorize('support',key))
  assert.throws(()=>admin.authorize('accountant','refund'))

@@ -17,7 +17,7 @@ Agar local edits hon to pehle un ka backup rakhein. Patch ko repo root mein extr
     node ops/build.cjs
     node ops/staff.cjs owner owner
 
-Aakhri command ka private key password manager mein rakhein. Chat, screenshot, repo ya browser URL mein share na karein. Sirf hash wala poora JSON object square brackets mein rakh kar BAYTAK_STAFF banayein. Misal ki shape [{"name":"owner","role":"owner","hash":"GENERATED_HASH"}] hai. Har user ke liye naya key aur unique name rakhein. Kisi ko hatane ke liye us ka object hata kar redeploy karein. Purane deployments ka access bhi review karein.
+Aakhri command ka private key password manager mein rakhein. Chat, screenshot, repo ya browser URL mein share na karein. Sirf hash wala poora JSON object square brackets mein rakh kar BAYTAK_STAFF banayein. Misal ki shape [{"name":"owner","role":"owner","hash":"GENERATED_HASH"}] hai. Sirf ek owner key allowed hai. Purani owner key already configured ho to dobara generate na karein.
 
 ## 2. Neon sirf test branch
 Chrome mein https://console.neon.tech par baytakcommercegroup kholein. Branch baytak-testing confirm karein. Production ko na chhuen. Pehle test branch ka restore point ya child copy rakhein. SQL Editor mein existing baytak_orders aur baytak_limits hon to pehle ops/upgrade.sql ka poora text run karein, phir alag se ops/test-only.sql. Doosri file sirf test stock ke liye hai. Pehle se mojood quantities overwrite nahi karti. tests/setup.sql sirf disposable local test ke liye hai.

@@ -14,7 +14,8 @@ module.exports=async(req,res)=>{
   if(!process.env.PAY_DATABASE_URL)store.fail(503,'Online payments unavailable.')
   if(req.headers.origin!==process.env.PAY_ORIGIN)store.fail(403,'Use the official store domain.')
   if(b.action==='quote'){
-   const data=require('./_lib/quote').calculate(req,b)
+   const pricing=await require('./_lib/panel').snapshot(store.db(),provider.mode(),true)
+   const data=require('./_lib/quote').calculate({headers:req.headers,pricing},b)
    return res.status(200).json(data.breakdown)
   }
   if(b.action==='status'){
@@ -26,7 +27,7 @@ module.exports=async(req,res)=>{
   if(b.action!=='create')store.fail(400,'Invalid request.')
   await store.rate(store.db(),req)
   await store.transaction(q=>require('./_lib/operations').clean(q,provider.mode()))
-  const result=await store.transaction(q=>payments.create(q,req,b))
+  const result=await store.transaction(async q=>payments.create(q,{headers:req.headers,pricing:await require('./_lib/panel').snapshot(q,provider.mode(),true,true)},b))
   res.status(200).json(result)
  }catch(e){res.status(e.safe?e.status:503).json({error:e.safe||'Payment could not be opened. Check your order before retrying.'})}
 }
