@@ -47,10 +47,21 @@ async function test(file,hash=''){
   tr.querySelector('button').click()
   const inputs=d.querySelectorAll('dialog input')
   inputs[1].value='QA headphones'
+  const preview=d.querySelector('.media-strip img')
+  assert.ok(preview.src.endsWith('/assets/750-0.jpg'))
+  const file=d.querySelector('dialog input[type=file]')
+  Object.defineProperty(file,'files',{value:[new w.File([fs.readFileSync('assets/750-0.jpg')],'sample.jpg',{type:'image/jpeg'})]})
+  file.dispatchEvent(new w.Event('change'))
+  await until(()=>d.querySelector('.media-strip img')?.src.includes('/api/image?id='))
+  assert.ok([...inputs].some(el=>el.value.startsWith('api/image?id=')))
+  d.querySelector('.media-actions button:last-child').click()
+  await until(()=>d.querySelector('.media-picker div button'))
+  d.querySelector('.media-picker div button').click()
   d.querySelector('dialog form').dispatchEvent(new w.Event('submit',{cancelable:true}))
   await until(()=>ready()&&d.querySelector('tbody').textContent.includes('QA headphones'))
  }else if(file==='index.html'){
   await until(()=>d.querySelector('main').textContent.includes('QA headphones'))
+  assert.ok(d.querySelector('main img[src*="api/image"]'))
  }else await until(()=>d.body.textContent.includes('Test payment confirmed'))
  console.log(file,'passed',calls)
  }finally{w.close()}

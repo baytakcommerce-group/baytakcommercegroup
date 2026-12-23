@@ -1,0 +1,16 @@
+.media-box{margin:-4px 0 18px;border:1px solid #dce6f5;background:#f6f9ff;border-radius:12px;padding:12px}
+.media-strip,.media-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.media-strip>div{position:relative;margin-bottom:10px}
+.media-strip img,.media-picker img{display:block;object-fit:contain;background:white;border-radius:9px;border:1px solid #dde6f1;width:108px;height:108px}
+.media-strip button{font-size:12px;display:block;margin:auto;padding:4px 9px}
+.media-actions button{font-size:13px;padding:9px;margin:0}
+button.upload-photo{background:#1655e8;color:white}
+.media-box small:not(:empty){display:block;margin-top:8px}
+.media-picker>button{float:right}
+.media-picker>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:10px;margin-top:14px}
+.media-picker>div button{padding:7px;font-size:13px;overflow-wrap:anywhere;margin:0}
+.media-picker img{width:100%;margin-bottom:8px}
+.media-picker>div p{grid-column:1/-1}
+#editor input[readonly]{background:#f1f4fa}
+#editor button:disabled{opacity:.55}
+

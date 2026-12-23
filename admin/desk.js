@@ -70,7 +70,8 @@
    for(const o of stats.recent||[])row(t,[o.id,o.market,o.status+' · '+o.stage,money(o.cents,o.currency)])
   }
  }
- const help={products:'Use USD or GBP for the markets where this item is sold. Leave the other blank. New stock starts at zero. Enter a category exactly as listed.',settings:'One configuration per market. Enter amounts like 4.99. Included tax is a breakdown only. Enable to override the environment rules.',media:'Save image links. Copy the path into a product or category to use it.',coupons:'One uppercase code per checkout. Discounts apply before shipping.',contact:'Manual inquiry records.',emails:'Manual records only. Nothing is sent here.',whatsapp:'Manual records only. Nothing is sent here.',newsletter:'Record consent before adding a subscriber. No campaigns are sent.',addons:'Track service setup. Do not enter credentials.',redirects:'Internal storefront links only. Example #deals to #budget.',profile:'Your display details. Your access key is managed separately.',collections:'Use comma-separated SKUs.',reviews:'Publish only genuine reviews with permission.'}
+ const help={products:'Use USD or GBP for the markets where this item is sold. Leave the other blank. New stock starts at zero. Enter a category exactly as listed.',settings:'One configuration per market. Enter amounts like 4.99. Included tax is a breakdown only. Enable to override the environment rules.',media:'Upload public product photos here or add a link. Archiving hides a photo from the picker and keeps existing product links working.',coupons:'One uppercase code per checkout. Discounts apply before shipping.',contact:'Manual inquiry records.',emails:'Manual records only. Nothing is sent here.',whatsapp:'Manual records only. Nothing is sent here.',newsletter:'Record consent before adding a subscriber. No campaigns are sent.',addons:'Track service setup. Do not enter credentials.',redirects:'Internal storefront links only. Example #deals to #budget.',profile:'Your display details. Your access key is managed separately.',collections:'Use comma-separated SKUs.',reviews:'Publish only genuine reviews with permission.'}
+ const photos=mediaTools({api,panel,add,button})
  function editor(record){
   const box=$('#editor'), data=record?.data||{}
   box.replaceChildren()
@@ -91,6 +92,8 @@
    }
    if(record&&(k==='id'||k==='market'||k==='name'&&['coupons'].includes(view)))el.disabled=true
    inputs[k]=el
+   if(k==='image'&&view==='media'&&data.image?.startsWith('api/image?'))el.readOnly=true
+   if(k==='image'&&view!=='media'||k==='gallery')photos.field(form,el,k==='gallery')
   }
   if(view==='products')field('id')
   workspaceFields[view].split(' ').forEach(field)
@@ -98,12 +101,13 @@
   const save=add(form,'button','Save changes');save.className='active'
   button(form,'Cancel',()=>box.close())
   form.onsubmit=async e=>{
-   e.preventDefault();save.disabled=true
+   e.preventDefault();if(form.dataset.uploading||save.disabled)return;save.disabled=true
    const data=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.type==='checkbox'?v.checked:v.value.trim()]))
    const key=record?.id||data.id
    try{await panel('save',{section:view,key,revision:record?.revision??-1,data});box.close();await load(view)}
    catch(err){error.textContent=err.message;save.disabled=false}
   }
+  box.oncancel=e=>{if(form.dataset.uploading)e.preventDefault()}
   box.showModal()
  }
  async function change(op,r){
@@ -113,7 +117,8 @@
  function records(data,bar){
   const rights=stats.rights[view]
   if(help[view])note(help[view])
-  if(rights.edit&&!(view==='profile'&&data.length))button(bar,'+ New',()=>editor()).className='active'
+  if(rights.edit&&!(view==='profile'&&data.length))button(bar,view==='media'?'+ Add link':'+ New',()=>editor()).className='active'
+  if(view==='media'&&rights.edit)photos.picker(bar,()=>load('media'),add(bar,'small'))
   const input=add(bar,'input');input.placeholder='Search records'
   const t=rows(['Record','Details','Actions'])
   input.oninput=()=>{for(const tr of t.rows)tr.hidden=!tr.textContent.toLowerCase().includes(input.value.trim().toLowerCase())}
@@ -122,6 +127,10 @@
    const details=view==='products'?[d.category,d.usd?'$'+d.usd:'',d.gbp?'£'+d.gbp:''].filter(Boolean).join(' · '):Object.entries(d).filter(([k,v])=>v!==''&&k!=='name').map(([k,v])=>k+': '+String(v).slice(0,220)).join('\n')
    const cells=row(t,[(d.name||d.email||d.source||r.id)+(view==='products'?'\n'+r.id:''),details,''])
    if(d.image){const im=add(cells[0],'img');im.loading='lazy';im.referrerPolicy='no-referrer';im.src=d.image.startsWith('https:')?d.image:'/'+d.image;im.alt=''}
+   if(view==='media')button(cells[2],'Copy path',async e=>{
+    const btn=e.currentTarget
+    try{await navigator.clipboard.writeText(d.image);btn.textContent='Copied'}catch{prompt('Copy image path',d.image)}
+   })
    if(rights.edit)button(cells[2],'Edit',()=>editor(r))
    if(rights.remove&&!(view==='categories'&&r.id.startsWith('cat-')))button(cells[2],'Archive',()=>change('remove',r))
   }

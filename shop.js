@@ -177,7 +177,7 @@ function actions(p){
  return `<div class="actions"><button data-add="${p.id}">Add to Cart</button><button data-now="${p.id}">Buy Now</button></div>`
 }
 function detail(p){
- const images=[...new Set([p.image,...(p.images||[])].filter(Boolean))].slice(0,5)
+ const images=[...new Set([p.image,...(p.images||[])].filter(Boolean))]
  const cat=cats.findIndex(c=>c.name===p.category)
  main.innerHTML=`<div class="wrap block"><a href="#home">Home</a> &nbsp; / &nbsp; <a href="#cat/${cat}">${esc(p.category)}</a>
  <section class="split product">

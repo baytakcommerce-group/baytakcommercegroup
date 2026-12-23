@@ -61,6 +61,12 @@ module.exports=async(req,res)=>{
   const user=authenticate(req.headers.authorization)
   if(!user){await store.rate(store.db(),req,'staff');fail(401,'Access denied.')}
   const b=req.body||{}
+  if(b.action==='uploadImage'){
+   const images=require('./_lib/images')
+   const file=await images.prepare(b)
+   const data=await store.transaction(q=>images.save(q,p.mode(),user.name,file))
+   return res.status(200).json({user,mode:p.mode(),data})
+  }
   if(b.action==='workspace'){
    if(Buffer.byteLength(JSON.stringify(b))>40000)fail(413,'Record too large.')
    const data=await store.transaction(q=>panel.run(q,b,user,p.mode()))

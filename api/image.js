@@ -1,0 +1,17 @@
+'use strict'
+const store=require('./_lib/store')
+module.exports=async(req,res)=>{
+ const id=req.query?.id,mode=process.env.PAY_MODE
+ if(!['GET','HEAD'].includes(req.method)||typeof id!=='string'||!/^[0-9a-f]{64}$/.test(id)||!['test','live'].includes(mode))return res.status(404).end()
+ try{
+  const r=await store.db().query("SELECT data->>'bytes' AS bytes FROM bt_panel WHERE mode=$1 AND section='image-blob' AND id=$2",[mode,id])
+  if(!r.rows.length)return res.status(404).end()
+  const data=Buffer.from(r.rows[0].bytes,'base64')
+  res.setHeader('Content-Type','image/webp')
+  res.setHeader('Content-Length',String(data.length))
+  res.setHeader('X-Content-Type-Options','nosniff')
+  res.setHeader('Cache-Control','public, max-age=86400, immutable')
+  res.status(200).end(req.method==='HEAD'?undefined:data)
+ }catch{return res.status(503).end()}
+}
+

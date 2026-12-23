@@ -24,7 +24,7 @@ function merged(section,rows){
  for(const r of rows)if(r.section===section)map.set(r.id,r)
  return [...map.values()]
 }
-const image=s=>/^(?:(?:assets|gallery|gallery\/angles)\/[\w.-]+\.(?:jpg|jpeg|png|avif|webp)|mark\.svg|https:\/\/[a-zA-Z0-9.-]+\/[a-zA-Z0-9_./?%&=+-]+)$/.test(s)
+const image=s=>/^api\/image\?id=[a-f0-9]{64}$/.test(s)||/^(?:(?:assets|gallery|gallery\/angles)\/[\w.-]+\.(?:jpg|jpeg|png|avif|webp)|mark\.svg|https:\/\/[a-zA-Z0-9.-]+\/[a-zA-Z0-9_./?%&=+-]+)$/.test(s)
 const skus=s=>s.split(',').map(x=>x.trim()).filter(Boolean)
 function validate(section,input){
  const data={}
@@ -133,6 +133,14 @@ async function run(q,b,user,mode){
  if((old?old.revision:-1)!==b.revision||!!old?.archived!==(op==='restore'))fail(409,'Record changed. Refresh and retry.')
  check(old||op==='save','Record missing.')
  const data=d||old.data
+ if(section==='media'&&old?.data.image.startsWith('api/image?')&&data.image!==old.data.image)fail(422,'Uploaded files keep their original path.')
+ if(op==='save'){
+  const ids=[data.image,...skus(data.gallery||'')].filter(s=>s?.startsWith('api/image?id=')).map(s=>s.split('=')[1])
+  if(ids.length){
+   const found=await q.query("SELECT id FROM bt_panel WHERE mode=$1 AND section='image-blob' AND id=ANY($2)",[mode,ids])
+   check(found.rows.length===new Set(ids).size,'Choose an existing upload.')
+  }
+ }
  if(section==='categories'){
   if(old?.revision===0||/^cat-\d+$/.test(id))check(op==='save'&&data.name===old.data.name,'Built-in categories keep their names and positions.')
   if(old&&(op==='remove'||data.name!==old.data.name))check(!merged('products',rows).some(r=>!r.archived&&r.data.category===old.data.name),'Move products first.')
