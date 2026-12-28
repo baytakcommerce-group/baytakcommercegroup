@@ -1,20 +1,22 @@
 const store=require('./_lib/store')
 const provider=require('./_lib/providers')
+const challenge=require('./_lib/challenge')
 const payments=require('./_lib/payments')
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
  try{
   if(req.method!=='POST'||!/^application\/json\b/i.test(req.headers['content-type']||''))store.fail(405,'POST JSON only.')
-  if(Number(req.headers['content-length'])>32000)store.fail(413,'Order too large.')
+  if(Number(req.headers['content-length'])>32000||Buffer.byteLength(JSON.stringify(req.body||{}))>32000)store.fail(413,'Order too large.')
   const b=req.body||{}
   if(b.action!=='status'&&!require('./_lib/public-mode')(provider.mode()))store.fail(503,'Store unavailable.')
   if(b.action==='options'){
    const c=provider.config(b.market)
-   return res.status(200).json({methods:c.methods,mode:provider.mode()==='live'?'live':'test'})
+   return res.status(200).json({siteKey:challenge.siteKey(),methods:c.methods,mode:provider.mode()==='live'?'live':'test'})
   }
   if(!process.env.PAY_DATABASE_URL)store.fail(503,'Online payments unavailable.')
   if(req.headers.origin!==process.env.PAY_ORIGIN)store.fail(403,'Use the official store domain.')
   if(b.action==='quote'){
+   await store.rate(store.db(),req,'quote')
    const pricing=await require('./_lib/panel').snapshot(store.db(),provider.mode(),true)
    const data=require('./_lib/quote').calculate({headers:req.headers,pricing},b)
    return res.status(200).json(data.breakdown)
@@ -27,6 +29,8 @@ module.exports=async(req,res)=>{
   }
   if(b.action!=='create')store.fail(400,'Invalid request.')
   await store.rate(store.db(),req)
+  await challenge.verify(b.challenge)
+  if(typeof b.customer?.email==='string')await store.rate(store.db(),req,'buyer',b.customer.email.trim().toLowerCase())
   await store.transaction(q=>require('./_lib/operations').clean(q,provider.mode()))
   const result=await store.transaction(async q=>payments.create(q,{headers:req.headers,pricing:await require('./_lib/panel').snapshot(q,provider.mode(),true,true)},b))
   res.status(200).json(result)

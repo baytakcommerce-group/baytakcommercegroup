@@ -60,8 +60,16 @@ async function capture(o,c,pp){
  return {id:paid[0].id,cents:Math.round(Number(paid[0].amount.value)*100),currency:paid[0].amount.currency_code}
 }
 async function event(c,method,request){
- const raw=Buffer.from(await request.arrayBuffer()),h=k=>request.headers.get(k)
- if(raw.length>500000)throw Error('Webhook too large')
+ const h=k=>request.headers.get(k)
+ if(!request.body||Number(h('content-length'))>500000)throw Error('Invalid webhook size')
+ const chunks=[]
+ let size=0
+ for await(const chunk of request.body){
+  size+=chunk.byteLength
+  if(size>500000)throw Error('Webhook too large')
+  chunks.push(chunk)
+ }
+ const raw=Buffer.concat(chunks,size)
  if(method==='stripe'){
   const e=stripe(c).webhooks.constructEvent(raw,h('stripe-signature'),c.stripeHook)
   if(e.livemode!==live()||!['checkout.session.completed','checkout.session.expired'].includes(e.type))return

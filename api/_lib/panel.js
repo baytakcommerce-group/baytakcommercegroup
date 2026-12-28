@@ -134,7 +134,7 @@ async function run(q,b,user,mode){
    const {methods}=provider.config(m)
    const stock=new Map(counts.filter(x=>x.market===m).map(x=>[x.sku,x.available]))
    const empty=selected.filter(r=>!stock.get(r.id)).map(r=>r.id)
-   return {market:m,selected:selected.length,empty,ready:!!status?.enabled,policies:!!(status?.delivery&&status?.returns),methods}
+   return {market:m,security:{mfa:!!process.env.BAYTAK_OWNER_TOTP?.trim(),challenge:!!(process.env.TURNSTILE_SITE_KEY&&process.env.TURNSTILE_SECRET_KEY),network:!!process.env.BAYTAK_OWNER_IPS?.trim()},selected:selected.length,empty,ready:!!status?.enabled,policies:!!(status?.delivery&&status?.returns),methods}
   })
   const profile=records.find(r=>r.section==='profile'&&r.id===name&&!r.archived)?.data.name
   return {rights,checks,profile,drafts:list.filter(r=>!r.archived&&!visible(r,mode)).length,totals:role==='support'?[]:totals,stock,names:list.map(r=>[r.id,r.data.name])}

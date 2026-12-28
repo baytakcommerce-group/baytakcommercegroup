@@ -9,10 +9,15 @@ before(async()=>{
  store.db=()=>db;store.transaction=fn=>db.transaction(fn)
 })
 after(()=>db.close())
+let cookie=''
 async function request(body,token=key,id){
+ if(!id&&token===key&&!cookie&&body.action!=='login'){
+  const login=await request({action:'login'})
+  cookie=login.headers['Set-Cookie'].split(';')[0]
+ }
  const res={code:200,headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(data){this.data=data},end(data){this.data=data}}
  const api=id?require('../api/image'):require('../api/admin')
- await api({method:id?'GET':'POST',headers:{origin:'https://example.org',authorization:'Bearer '+token,'content-type':'application/json'},query:{id},body},res)
+ await api({method:id?'GET':'POST',headers:{cookie:token===key?cookie:'',origin:'https://example.org',authorization:'Bearer '+token,'content-type':'application/json'},query:{id},body},res)
  return res
 }
 const photo={action:'uploadImage',bytes:fs.readFileSync('assets/750-0.jpg').toString('base64'),name:'headphones.jpg'}

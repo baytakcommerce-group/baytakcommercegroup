@@ -65,10 +65,11 @@ module.exports=async(req,res)=>{
   if(process.env.VERCEL_ENV==='production'&&p.mode()!=='live')fail(503,'Production requires live configuration.')
   if(!['test','live'].includes(p.mode())||p.mode()==='live'&&process.env.VERCEL_ENV!=='production')fail(503,'Admin unavailable.')
   const panel=require('./_lib/panel')
-  const user=authenticate(req.headers.authorization)
-  if(!user){await store.rate(store.db(),req,'staff');fail(401,'Access denied.')}
   const b=req.body||{}
+  const user=await require('./_lib/owner-session').access(req,res,authenticate)
+  if(b.action==='login'||b.action==='logout')return res.status(200).json({user,mode:p.mode(),data:{mfa:!!process.env.BAYTAK_OWNER_TOTP?.trim()}})
   if(b.action==='uploadImage'){
+   await store.rate(store.db(),req,'owner-upload')
    const images=require('./_lib/images')
    const file=await images.prepare(b)
    const data=await store.transaction(q=>images.save(q,p.mode(),user.name,file))

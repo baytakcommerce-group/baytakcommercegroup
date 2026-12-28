@@ -1,7 +1,7 @@
 'use strict'
 ;(()=>{
  const $=s=>document.querySelector(s)
- let token='',user,view='',offset=0,filter='',idle,loading=false
+ let user,view='',offset=0,filter='',idle,loading=false
  const labels={orders:'Orders',inventory:'Inventory',events:'Manual follow-up',summary:'Sales by currency'}
  const names=new Map(products.map(p=>[p.id,p.name]))
  const money=(v,c)=>new Intl.NumberFormat('en',{currency:c,style:'currency'}).format(Number(v)/100)
@@ -11,13 +11,14 @@
  function button(parent,title,action){
   const btn=add(parent,'button',title);btn.type='button';btn.onclick=action;return btn
  }
- async function api(action,rest={}){
-  const r=await fetch('/api/admin',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...rest}),cache:'no-store'})
+ async function api(action,rest={},key){
+  const r=await fetch('/api/admin',{method:'POST',credentials:'same-origin',headers:{...(key?{Authorization:'Bearer '+key}:{}),'Content-Type':'application/json'},body:JSON.stringify({action,...rest}),cache:'no-store'})
   const j=await r.json()
+  if(r.status===401&&action!=='login'&&action!=='logout'){location.reload();throw Error('Session expired.')}
   if(!r.ok)throw Error(j.error||'Action failed.')
   user=j.user;sessionMode=j.mode
-  $('#who').textContent=j.mode.toUpperCase()+' · Owner'
-  clearTimeout(idle);idle=setTimeout(()=>location.reload(),900000)
+  if(action==='login')$('#who').textContent=j.mode.toUpperCase()+' · Owner'
+  clearTimeout(idle);idle=setTimeout(signOut,900000)
   return j.data
  }
  function row(parent,fields,head=false){
@@ -28,7 +29,7 @@
  }
  let stats,marketFilter='',sessionMode
  const panel=(op,params={})=>api('workspace',{op,...params})
- const titles={history:'Change history',archive:'Archive & trash',events:'Manual follow-up',ai:'Store checks',addons:'Integration register','phone-app':'Desktop & mobile',industries:'Industry guides',emails:'Email log',whatsapp:'WhatsApp log'}
+ const titles={security:'Owner security',history:'Change history',archive:'Archive & trash',events:'Manual follow-up',ai:'Store checks',addons:'Integration register','phone-app':'Desktop & mobile',industries:'Industry guides',emails:'Email log',whatsapp:'WhatsApp log'}
  const label=k=>titles[k]||Admin.tabs[k]?.label.replaceAll('&amp;',' & '.trim())||k
  const grid=()=>$('#grid')
  function sidebar(){
@@ -57,6 +58,8 @@
   const t=rows(['Store','Published','Out of stock','Store rules','Delivery & returns','Payment options'])
   for(const s of stats.checks)row(t,[s.market==='GB'?'UK':'USA',s.selected,s.empty.length,s.ready?'Enabled':'Review settings',s.policies?'Saved':'Missing',Object.keys(s.methods).filter(k=>s.methods[k]).join(', ')||'Off'])
   note('Payment options show configuration, not a successful transaction. Review each store before opening checkout.')
+  const protection=stats.checks[0].security
+  note('Owner 2FA '+(protection.mfa?'configured':'off')+' · Checkout verification '+(protection.challenge?'configured':'off')+' · Owner IP restrictions '+(protection.network?'configured':'off'))
   for(const s of stats.checks)if(s.empty.length)note(s.market+' · Check stock for '+s.empty.join(', '))
   for(const tab of ['settings','products','inventory','history'])button($('#controls'),label(tab),()=>load(tab))
  }
@@ -304,7 +307,25 @@
  }
 
 
- $('#login').onsubmit=e=>{e.preventDefault();token=$('#token').value.trim();$('#token').value='';load('dashboard')}
- $('#exit').onclick=()=>location.reload()
+ $('#login').onsubmit=async e=>{
+  e.preventDefault()
+  const btn=$('#login button')
+  if(btn.disabled)return
+  btn.disabled=true;$('#msg').textContent='Working…'
+  const key=$('#token').value.trim(),code=$('#otp').value.trim()
+  $('#token').value='';$('#otp').value=''
+  try{
+   const info=await api('login',{code},key)
+   await load('dashboard')
+   if(!$('#app').hidden)$('#who').textContent+=info.mfa?' · 2FA on':' · 2FA off'
+  }catch(err){$('#msg').textContent=err.message}
+  finally{btn.disabled=false}
+ }
+ async function signOut(){
+  clearTimeout(idle)
+  $('#editor').close();$('#app').hidden=true;$('#exit').hidden=true
+  try{await api('logout')}finally{location.reload()}
+ }
+ $('#exit').onclick=signOut
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 })()

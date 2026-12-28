@@ -177,6 +177,20 @@ async function checkout(){
  const summary=document.createElement('div')
  summary.innerHTML='<label for="promo">Discount code (optional)</label><div class="row"><input id="promo" maxlength="32" autocomplete="off"><button id="apply">Apply</button></div><p id="fees"></p>'
  button.before(summary)
+ let challenge='',widget,busy=false
+ if(options.siteKey){
+  const slot=document.createElement('div')
+  button.before(slot)
+  const script=document.createElement('script')
+  script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+  const expired=()=>{challenge='';update()}
+  script.onerror=()=>{expired();$('#error').textContent='Verification unavailable. Reload the page to try again.'}
+  script.onload=()=>{
+   widget=window.turnstile.render(slot,{sitekey:options.siteKey,action:'checkout',size:'flexible',
+    callback:value=>{challenge=value;update()},'expired-callback':expired,'error-callback':script.onerror})
+  }
+  document.head.append(script)
+ }
  let priced=false,price
  const promo=$('#promo')
  promo.value=draft.coupon||''
@@ -198,19 +212,20 @@ async function checkout(){
  $('#apply').onclick=reprice
  function update(){
   const choice=$('input:checked:not(:disabled)')
-  button.disabled=!choice||!priced
+  button.disabled=busy||!choice||!priced||!!(options.siteKey&&!challenge)
   button.textContent=priced&&price.total===0?'Place order':choice?'Continue to '+(choice.value==='card'?'card payment':names[choice.value])+' →':'Choose a payment method'
  }
  if(draft.id)document.querySelectorAll('input[type=radio]').forEach(x=>{if(x.value!==draft.method)x.disabled=true})
  document.querySelectorAll('input[type=radio]').forEach(x=>x.onchange=update)
  await reprice()
  button.onclick=async()=>{
-  if(!priced)return
+  if(busy||!priced||options.siteKey&&!challenge)return
+  busy=true
   promo.disabled=true;$('#apply').disabled=true
   const method=$('input:checked').value
   button.disabled=true;button.textContent='Opening secure checkout…'
   try{
-   const result=await api({...payload,action:'create',coupon:draft.coupon,total:price.total,method,attempt:draft.attempt,customer:d})
+   const result=await api({...payload,action:'create',challenge,coupon:draft.coupon,total:price.total,method,attempt:draft.attempt,customer:d})
    if(!/^BT-[a-f0-9]{28}$/.test(result.id))throw Error('Invalid reference.')
    sessionStorage.setItem('bt-access-'+result.id,draft.attempt)
    draft.id=result.id;draft.method=method;sessionStorage.setItem(key,JSON.stringify(draft))
@@ -218,7 +233,7 @@ async function checkout(){
    const url=new URL(result.url)
    if(!['https://checkout.stripe.com','https://www.paypal.com','https://www.sandbox.paypal.com'].includes(url.origin))throw Error('Unable to open checkout.')
    location.assign(url.href)
-  }catch(e){promo.disabled=!!draft.id;$('#apply').disabled=!!draft.id;$('#error').textContent=e.message.startsWith('Out of stock')?e.message:'Could not start payment. Check for an existing checkout or contact Baytak before retrying.';update()}
+  }catch(e){busy=false;if(options.siteKey){challenge='';window.turnstile.reset(widget)}promo.disabled=!!draft.id;$('#apply').disabled=!!draft.id;$('#error').textContent=e.message.startsWith('Out of stock')?e.message:'Could not start payment. Check for an existing checkout or contact Baytak before retrying.';update()}
  }
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

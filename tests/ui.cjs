@@ -12,7 +12,7 @@ async function test(file,hash=''){
  const {window:w}=new JSDOM(read(file),{url:url+'/'+file+hash,runScripts:'outside-only',pretendToBeVisual:true})
  try{
  const d=w.document
- let calls=0
+ let calls=0,cookie=''
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
  w.HTMLDialogElement.prototype.close=function(){this.open=false}
  w.ResizeObserver=class{observe(){}};w.matchMedia=()=>({matches:false,addEventListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{}
@@ -22,8 +22,8 @@ async function test(file,hash=''){
   calls++
   if(path==='/api/payment')return {ok:true,json:async()=>({market:'US',mode:'test',method:'card',currency:'USD',cents:4900,status:calls===1?'pending':'paid'})}
   const u=new URL(path,url),api=require('..'+u.pathname)
-  const res={code:200,setHeader(){},status(n){this.code=n;return this},json(data){this.data=data}}
-  await api({method:options.method||'GET',headers:{origin:url,'content-type':'application/json',authorization:options.headers?.Authorization,'x-vercel-ip-country':'US'},body:JSON.parse(options.body||'{}'),query:Object.fromEntries(u.searchParams)},res)
+  const res={code:200,setHeader(k,v){if(k==='Set-Cookie')cookie=v.split(';')[0]},status(n){this.code=n;return this},json(data){this.data=data}}
+  await api({method:options.method||'GET',headers:{cookie,origin:url,'content-type':'application/json',authorization:options.headers?.Authorization,'x-vercel-ip-country':'US'},body:JSON.parse(options.body||'{}'),query:Object.fromEntries(u.searchParams)},res)
   return {ok:res.code===200,json:async()=>res.data}
  }
  w.eval([...d.querySelectorAll('script[src]')].map(s=>read(new URL(s.src).pathname.slice(1))).join('\n;'))
