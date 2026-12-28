@@ -70,8 +70,10 @@
    for(const o of stats.recent||[])row(t,[o.id,o.market,o.status+' · '+o.stage,money(o.cents,o.currency)])
   }
  }
- const help={products:'Use USD or GBP for the markets where this item is sold. Leave the other blank. New stock starts at zero. Enter a category exactly as listed.',settings:'One configuration per market. Enter amounts like 4.99. Included tax is a breakdown only. Enable to override the environment rules.',media:'Upload public product photos here or add a link. Archiving hides a photo from the picker and keeps existing product links working.',coupons:'One uppercase code per checkout. Discounts apply before shipping.',contact:'Manual inquiry records.',emails:'Manual records only. Nothing is sent here.',whatsapp:'Manual records only. Nothing is sent here.',newsletter:'Record consent before adding a subscriber. No campaigns are sent.',addons:'Track service setup. Do not enter credentials.',redirects:'Internal storefront links only. Example #deals to #budget.',profile:'Your display details. Your access key is managed separately.',collections:'Use comma-separated SKUs.',reviews:'Publish only genuine reviews with permission.'}
+ const help={products:'Choose a category and the stores where the product will appear. New stock starts at zero in each store.',settings:'One configuration per market. Enter amounts like 4.99. Included tax is a breakdown only. Enable to override the environment rules.',media:'Upload public product photos here or add a link. Archiving hides a photo from the picker and keeps existing product links working.',coupons:'One uppercase code per checkout. Discounts apply before shipping.',contact:'Manual inquiry records.',emails:'Manual records only. Nothing is sent here.',whatsapp:'Manual records only. Nothing is sent here.',newsletter:'Record consent before adding a subscriber. No campaigns are sent.',addons:'Track service setup. Do not enter credentials.',redirects:'Internal storefront links only. Example #deals to #budget.',profile:'Your display details. Your access key is managed separately.',collections:'Use comma-separated SKUs.',reviews:'Publish only genuine reviews with permission.'}
  const photos=mediaTools({api,panel,add,button})
+ let categoryChoices=[]
+ const countryPages={US:'United States (USA)',GB:'United Kingdom (UK)',both:'USA and UK'}
  function editor(record){
   const box=$('#editor'), data=record?.data||{}
   box.replaceChildren()
@@ -80,15 +82,18 @@
   const inputs={}
   function field(key){
    const k=key.replace('?','')
-   const options={market:['US','GB'],status:['Open','In progress','Done'],rating:['5','4','3','2','1']}[k]
-   const cap={id:'SKU',usd:'US price ($)',gbp:'UK price (£)',gallery:'Gallery paths, comma separated',image:'Image path or HTTPS URL',freeAt:'Free delivery from',taxRates:'Included tax in basis points, e.g. NY:800',quoteOnly:'Quote-only SKUs',exclude:'Excluded regions',noPOBox:'Block PO boxes',accent:'Accent colour #RRGGBB',name:view==='coupons'?'Code':'Name'}[k]
-   const wrap=add(form,'label',(cap||k[0].toUpperCase()+k.slice(1))+(key.endsWith('?')?' (optional)':''))
+   const options={category:categoryChoices,listing:Object.keys(countryPages),market:['US','GB'],status:['Open','In progress','Done'],rating:['5','4','3','2','1']}[k]
+   const cap={id:'SKU',listing:'Country page',usd:'US price ($)',gbp:'UK price (£)',gallery:'Gallery paths, comma separated',image:'Image path or HTTPS URL',freeAt:'Free delivery from',taxRates:'Included tax in basis points, e.g. NY:800',quoteOnly:'Quote-only SKUs',exclude:'Excluded regions',noPOBox:'Block PO boxes',accent:'Accent colour #RRGGBB',name:view==='coupons'?'Code':'Name'}[k]
+   const wrap=add(form,'label',(cap||k[0].toUpperCase()+k.slice(1))+(key.endsWith('?')&&!['listing','usd','gbp'].includes(k)?' (optional)':''))
    const el=add(wrap,options?'select':['message','notes','description','gallery'].includes(k)?'textarea':'input')
-   if(options)for(const v of options)add(el,'option',v).value=v
+   el.name=k
+   const choose=k==='listing'||k==='category'
+   if(choose)add(el,'option',k==='category'?'Select a category':'Select a country page').value=''
+   if(options)for(const v of options)add(el,'option',k==='listing'?countryPages[v]:v).value=v
    if(['published','consent','enabled','noPOBox'].includes(k)){el.type='checkbox';el.checked=!!data[k]}
    else{
-    el.value=k==='id'?record?.id||'':data[k]??options?.[0]??(k==='shipping'?'0':'')
-    el.required=!key.endsWith('?')
+    el.value=k==='id'?record?.id||'':data[k]??(choose?'':options?.[0]??(k==='shipping'?'0':''))
+    el.required=choose||!key.endsWith('?')
    }
    if(record&&(k==='id'||k==='market'||k==='name'&&['coupons'].includes(view)))el.disabled=true
    inputs[k]=el
@@ -97,6 +102,23 @@
   }
   if(view==='products')field('id')
   workspaceFields[view].split(' ').forEach(field)
+  if(view==='products'){
+   const hint=add(form,'small','')
+   inputs.listing.parentElement.after(hint)
+   function syncMarkets(){
+    const page=inputs.listing.value
+    for(const [k,code] of [['usd','US'],['gbp','GB']]){
+     const field=inputs[k],show=page===code||page==='both'
+     field.parentElement.hidden=!show
+     field.disabled=!show
+     field.required=show
+     field.inputMode='decimal'
+    }
+    hint.textContent=page==='both'?'Set a separate price for each store.':page?'Only the selected store will list this product. Other prices are kept for later.':''
+   }
+   inputs.listing.onchange=syncMarkets
+   syncMarkets()
+  }
   const error=add(form,'p');error.setAttribute('role','alert')
   const save=add(form,'button','Save changes');save.className='active'
   button(form,'Cancel',()=>box.close())
@@ -124,7 +146,7 @@
   input.oninput=()=>{for(const tr of t.rows)tr.hidden=!tr.textContent.toLowerCase().includes(input.value.trim().toLowerCase())}
   for(const r of data){
    const d=r.data
-   const details=view==='products'?[d.category,d.usd?'$'+d.usd:'',d.gbp?'£'+d.gbp:''].filter(Boolean).join(' · '):Object.entries(d).filter(([k,v])=>v!==''&&k!=='name').map(([k,v])=>k+': '+String(v).slice(0,220)).join('\n')
+   const details=view==='products'?[d.category,d.listing!=='GB'?'USA $'+d.usd:'',d.listing!=='US'?'UK £'+d.gbp:''].filter(Boolean).join(' · '):Object.entries(d).filter(([k,v])=>v!==''&&k!=='name').map(([k,v])=>k+': '+String(v).slice(0,220)).join('\n')
    const cells=row(t,[(d.name||d.email||d.source||r.id)+(view==='products'?'\n'+r.id:''),details,''])
    if(d.image){const im=add(cells[0],'img');im.loading='lazy';im.referrerPolicy='no-referrer';im.src=d.image.startsWith('https:')?d.image:'/'+d.image;im.alt=''}
    if(view==='media')button(cells[2],'Copy path',async e=>{
@@ -224,6 +246,11 @@
    }
    let data=[]
    if(tab==='dashboard'&&user.role!=='accountant')stats.recent=(await api('orders',{offset:0})).slice(0,6)
+   else if(tab==='products'){
+    const [items,categories]=await Promise.all([panel('list',{section:tab}),panel('list',{section:'categories'})])
+    categoryChoices=categories.map(r=>r.data.name).sort((a,b)=>a.localeCompare(b))
+    data=items
+   }
    else if(workspaceFields[tab])data=await panel('list',{section:tab})
    else if(['analytics','archive'].includes(tab))data=await panel(tab)
    else if(['orders','events','inventory','accounting'].includes(tab))data=await api(tab==='accounting'?'summary':tab,{offset,id:filter})

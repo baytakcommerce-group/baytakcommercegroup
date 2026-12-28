@@ -19,6 +19,11 @@ function base(section){
  if(section==='categories')return store.categories.map((data,i)=>({id:'cat-'+i,revision:0,data}))
  return []
 }
+// Legacy records used the presence of a price to select a store.
+function listing(d){
+ return d.listing||(d.usd&&d.gbp?'both':d.usd?'US':d.gbp?'GB':'')
+}
+function listed(d,market){return listing(d)==='both'||listing(d)===market}
 function merged(section,rows){
  const map=new Map(base(section).map(r=>[r.id,r]))
  for(const r of rows)if(r.section===section)map.set(r.id,r)
@@ -40,7 +45,10 @@ function validate(section,input){
  if(d.email)check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email),'Check email.')
  if(d.market)check(['US','GB'].includes(d.market),'Select market.')
  if(section==='products'){
-  check(d.usd||d.gbp,'Set at least one regional price.')
+  d.listing=listing(d)
+  check(['US','GB','both'].includes(d.listing),'Choose a country page.')
+  check(!listed(d,'US')||d.usd,'Enter the US price in dollars.')
+  check(!listed(d,'GB')||d.gbp,'Enter the UK price in pounds.')
   for(const k of ['usd','gbp'])if(d[k])check(money(d[k])>0,'Price must be positive.')
   check(skus(d.gallery).every(image),'Invalid gallery path.')
  }
@@ -82,8 +90,8 @@ async function snapshot(q,mode,privateRules=false,lock=false){
  for(const r of merged('products',rows)){
   if(r.archived)continue
   const d=r.data
-  if(d.usd)prices.US[r.id]=money(d.usd)/100
-  if(d.gbp)prices.GB[r.id]=money(d.gbp)/100
+  if(listed(d,'US'))prices.US[r.id]=money(d.usd)/100
+  if(listed(d,'GB'))prices.GB[r.id]=money(d.gbp)/100
   if(!privateRules)items.push({id:r.id,name:d.name,image:d.image,description:d.description,category:d.category,images:skus(d.gallery)})
  }
  if(privateRules)return {prices,rules}
@@ -117,6 +125,7 @@ async function run(q,b,user,mode){
  if(!permit(role,section,op==='list'?'GET':op==='save'?'POST':'DELETE'))fail(403,'Permission denied.')
  if(op==='list'){
   const rows=merged(section,await rowsFor(q,mode,[section])).filter(r=>!r.archived&&(section!=='profile'||r.id===name))
+  if(section==='products')return rows.map(r=>({...r,data:{...r.data,listing:listing(r.data)}}))
   return rows
  }
  check(['save','remove','restore'].includes(op),'Invalid action.')
@@ -148,7 +157,7 @@ async function run(q,b,user,mode){
  }
  if(section==='products'&&op!=='remove'){
   check(merged('categories',rows).some(r=>!r.archived&&r.data.name===data.category),'Create the category first.')
-  for(const m of ['US','GB'])if(data[m==='US'?'usd':'gbp'])await q.query('INSERT INTO bt_inventory(mode,market,sku,available) VALUES($1,$2,$3,0) ON CONFLICT DO NOTHING',[mode,m,id])
+  for(const m of ['US','GB'])if(listed(data,m))await q.query('INSERT INTO bt_inventory(mode,market,sku,available) VALUES($1,$2,$3,0) ON CONFLICT DO NOTHING',[mode,m,id])
  }
  if(section==='redirects'&&op!=='remove')check(!rows.some(r=>r.section===section&&r.id!==id&&!r.archived&&(r.data.source===data.source||r.data.target===data.source||r.data.source===data.target)),'Redirect chains are not supported.')
  await q.query(`INSERT INTO bt_panel(mode,section,id,data,editor,archived) VALUES($1,$2,$3,$4,$5,$6)

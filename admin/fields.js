@@ -1,7 +1,7 @@
 'use strict'
 // Fields are shared by the form builder and the server-side allowlist.
 const workspaceFields={
- products:'name category image description? usd? gbp? supplier? gallery?',
+ products:'name category listing? usd? gbp? image description? supplier? gallery?',
  categories:'name image?',suppliers:'name email? phone? notes?',collections:'name skus description? published',
  media:'name image alt?',coupons:'name market percent enabled',reviews:'name sku rating message published',
  waitlist:'name email sku notes?',newsletter:'email consent notes?',contact:'name email message status',

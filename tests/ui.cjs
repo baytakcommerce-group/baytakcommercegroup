@@ -43,8 +43,27 @@ async function test(file,hash=''){
   }
   buttons().find(b=>b.textContent==='Products').click();await until(ready)
   assert.equal(d.querySelectorAll('tbody tr').length,97)
+  d.querySelector('#controls .active').click()
+  const combo=k=>d.querySelector('#editor select[name="'+k+'"]')
+  assert.equal(combo('category').value,'')
+  assert.equal(combo('listing').value,'')
+  assert.ok(combo('listing').required)
+  d.querySelector('#editor').close()
   const tr=[...d.querySelectorAll('tbody tr')].find(x=>x.textContent.includes('B100'))
   tr.querySelector('button').click()
+  assert.equal(combo('category').value,'Electronics')
+  assert.equal(combo('listing').value,'US')
+  const usd=d.querySelector('input[name=usd]'),gbp=d.querySelector('input[name=gbp]')
+  assert.ok(usd.required&&gbp.disabled)
+  for(const v of ['GB','both','US']){
+   combo('listing').value=v
+   combo('listing').dispatchEvent(new w.Event('change'))
+   assert.equal(usd.required,v!=='GB')
+   assert.equal(gbp.required,v!=='US')
+   assert.equal(usd.parentElement.hidden,v==='GB')
+   assert.equal(gbp.parentElement.hidden,v==='US')
+  }
+  assert.equal(usd.value,'49')
   const inputs=d.querySelectorAll('dialog input')
   inputs[1].value='QA headphones'
   const preview=d.querySelector('.media-strip img')

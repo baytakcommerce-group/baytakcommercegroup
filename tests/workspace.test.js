@@ -58,3 +58,29 @@ test('Single owner and public filtering',async()=>{
  assert.match(snap,/Sample page/)
 })
 
+
+test('Country listing controls catalog and checkout without erasing prices or inventory',async()=>{
+ const list=()=>run('products','list')
+ const legacy=await list()
+ assert.equal(legacy.find(x=>x.id==='B100').data.listing,'US')
+ assert.equal(legacy.find(x=>x.id==='B108').data.listing,'GB')
+ const data={name:'Bag',category:'Electronics',usd:'22',gbp:'15',image:'mark.svg',listing:'both'}
+ await assert.rejects(save('products',{...data,gbp:''},'QA500'))
+ await assert.rejects(save('products',{...data,listing:'XX'},'QA500'))
+ await assert.rejects(save('products',{...data,category:'Missing category'},'QA500'))
+ await save('products',data,'QA500')
+ await db.query("UPDATE bt_inventory SET available=3 WHERE sku='QA500' AND market='US'")
+ for(const [n,listing] of ['both','GB','US','both'].entries()){
+  if(n)await save('products',{...data,listing},'QA500',n)
+  const item=(await list()).find(x=>x.id==='QA500')
+  assert.equal(item.data.listing,listing)
+  assert.equal(item.data.usd,'22')
+  assert.equal(item.data.gbp,'15')
+  for(const checkout of [true,false]){
+   const {prices}=await panel.snapshot(db,'test',checkout)
+   assert.equal(prices.US.QA500,listing==='GB'?undefined:22)
+   assert.equal(prices.GB.QA500,listing==='US'?undefined:15)
+  }
+ }
+ assert.deepEqual((await db.query("SELECT available FROM bt_inventory WHERE sku='QA500' ORDER BY market")).rows,[{available:0},{available:3}])
+})
