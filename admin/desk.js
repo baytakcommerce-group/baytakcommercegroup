@@ -15,7 +15,7 @@
   const r=await fetch('/api/admin',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...rest}),cache:'no-store'})
   const j=await r.json()
   if(!r.ok)throw Error(j.error||'Action failed.')
-  user=j.user
+  user=j.user;sessionMode=j.mode
   $('#who').textContent=j.mode.toUpperCase()+' · Owner'
   clearTimeout(idle);idle=setTimeout(()=>location.reload(),900000)
   return j.data
@@ -26,16 +26,16 @@
  function rows(columns){
   const t=add($('#grid'),'table');row(add(t,'thead'),columns,true);return add(t,'tbody')
  }
- let stats
+ let stats,marketFilter='',sessionMode
  const panel=(op,params={})=>api('workspace',{op,...params})
- const titles={events:'Manual follow-up',ai:'Store checks',addons:'Integration register','phone-app':'Desktop & mobile',industries:'Industry guides',emails:'Email log',whatsapp:'WhatsApp log'}
+ const titles={history:'Change history',archive:'Archive & trash',events:'Manual follow-up',ai:'Store checks',addons:'Integration register','phone-app':'Desktop & mobile',industries:'Industry guides',emails:'Email log',whatsapp:'WhatsApp log'}
  const label=k=>titles[k]||Admin.tabs[k]?.label.replaceAll('&amp;',' & '.trim())||k
  const grid=()=>$('#grid')
  function sidebar(){
   const nav=$('nav'),scroll=nav.scrollTop
   nav.replaceChildren()
   for(const group of Admin.navGroups){
-   const entries=group.items.concat(group.items.includes('orders')?['events']:[]).filter(k=>{
+   const entries=group.items.concat(group.items.includes('orders')?['events']:group.items.includes('archive')?['history']:[]).filter(k=>{
     if(workspaceFields[k])return stats.rights[k]
     if(user.role==='accountant')return ['dashboard','analytics','inventory','accounting','phone-app','ai'].includes(k)
     if(user.role==='support')return !['archive','analytics','accounting'].includes(k)
@@ -44,7 +44,7 @@
    if(!entries.length)continue
    add(nav,'strong',group.name.replaceAll('&amp;','&'))
    for(const k of entries){
-    const btn=button(nav,label(k),()=>{offset=0;filter='';load(k)})
+    const btn=button(nav,label(k),()=>{offset=0;filter='';marketFilter='';load(k)})
     btn.classList.toggle('active',view===k)
     const icon=Admin.glyphs[Admin.tabs[k]?.icon]||Admin.glyphs.dashboard
     btn.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none">'+icon+'</svg>')
@@ -53,16 +53,27 @@
   nav.scrollTop=scroll
  }
  function note(text){return add(grid(),'p',text)}
+ function checks(){
+  const t=rows(['Store','Published','Out of stock','Store rules','Delivery & returns','Payment options'])
+  for(const s of stats.checks)row(t,[s.market==='GB'?'UK':'USA',s.selected,s.empty.length,s.ready?'Enabled':'Review settings',s.policies?'Saved':'Missing',Object.keys(s.methods).filter(k=>s.methods[k]).join(', ')||'Off'])
+  note('Payment options show configuration, not a successful transaction. Review each store before opening checkout.')
+  for(const s of stats.checks)if(s.empty.length)note(s.market+' · Check stock for '+s.empty.join(', '))
+  for(const tab of ['settings','products','inventory','history'])button($('#controls'),label(tab),()=>load(tab))
+ }
  function overview(){
+  const intro=add(grid(),'section');intro.className='owner-summary'
+  add(intro,'h2',stats.profile?'Welcome, '+stats.profile:'Store overview')
+  add(intro,'p',stats.drafts+' drafts · '+(sessionMode==='test'?'Sandbox orders and stock':'Production records'))
+  button(intro,'Review store checks',()=>load('ai'))
   const board=add(grid(),'div');board.className='board'
-  for(const s of stats.stock){
+  for(const s of stats.checks.map(c=>stats.stock.find(s=>s.market===c.market)||{market:c.market,items:0,empty:0,units:0})){
    const t=stats.totals.find(x=>x.market===s.market)
    const card=add(board,'article')
    add(card,'small',s.market==='US'?'UNITED STATES   /   USD':'UNITED KINGDOM   /   GBP')
    add(card,'h2',t?money(t.net,t.currency):s.units+' units')
    if(t)add(card,'p',t.paid+' paid orders · '+t.waiting+' to ship')
    add(card,'p',s.items+' inventory records · '+s.empty+' out of stock')
-   button(card,'View stock',()=>load('inventory'))
+   button(card,'View stock',()=>{marketFilter=s.market;load('inventory')})
   }
   if(user.role!=='accountant'){
    add(grid(),'h2','Recent orders')
@@ -70,7 +81,7 @@
    for(const o of stats.recent||[])row(t,[o.id,o.market,o.status+' · '+o.stage,money(o.cents,o.currency)])
   }
  }
- const help={products:'Choose a category and the stores where the product will appear. New stock starts at zero in each store.',settings:'One configuration per market. Enter amounts like 4.99. Included tax is a breakdown only. Enable to override the environment rules.',media:'Upload public product photos here or add a link. Archiving hides a photo from the picker and keeps existing product links working.',coupons:'One uppercase code per checkout. Discounts apply before shipping.',contact:'Manual inquiry records.',emails:'Manual records only. Nothing is sent here.',whatsapp:'Manual records only. Nothing is sent here.',newsletter:'Record consent before adding a subscriber. No campaigns are sent.',addons:'Track service setup. Do not enter credentials.',redirects:'Internal storefront links only. Example #deals to #budget.',profile:'Your display details. Your access key is managed separately.',collections:'Use comma-separated SKUs.',reviews:'Publish only genuine reviews with permission.'}
+ const help={products:'Choose a category and the stores where the product will appear. New stock starts at zero in each store.',settings:'One configuration per market. Enter amounts like 4.99. Included tax is a breakdown only. Enable to override the environment rules.',media:'Upload public product photos here or add a link. Archiving hides a photo from the picker and keeps existing product links working.',coupons:'One uppercase code per checkout. Discounts apply before shipping.',contact:'Customer enquiries and manual notes. Reply opens a draft in your email app.',emails:'Manual records only. Nothing is sent here.',whatsapp:'Manual records only. Nothing is sent here.',newsletter:'Record consent before adding a subscriber. No campaigns are sent.',addons:'Track service setup. Do not enter credentials.',redirects:'Internal storefront links only. Example #deals to #budget.',profile:'Choose the name shown on your dashboard. Access keys stay in Vercel.',collections:'Use comma-separated SKUs.',reviews:'Publish only genuine reviews with permission.'}
  const photos=mediaTools({api,panel,add,button})
  let categoryChoices=[]
  const countryPages={US:'United States (USA)',GB:'United Kingdom (UK)',both:'USA and UK'}
@@ -80,17 +91,18 @@
   const form=add(box,'form')
   add(form,'h2',(record?'Edit ':'New ')+label(view))
   const inputs={}
+  if(help[view])add(form,'small',help[view])
   function field(key){
    const k=key.replace('?','')
    const options={category:categoryChoices,listing:Object.keys(countryPages),market:['US','GB'],status:['Open','In progress','Done'],rating:['5','4','3','2','1']}[k]
-   const cap={id:'SKU',listing:'Country page',usd:'US price ($)',gbp:'UK price (£)',gallery:'Gallery paths, comma separated',image:'Image path or HTTPS URL',freeAt:'Free delivery from',taxRates:'Included tax in basis points, e.g. NY:800',quoteOnly:'Quote-only SKUs',exclude:'Excluded regions',noPOBox:'Block PO boxes',accent:'Accent colour #RRGGBB',name:view==='coupons'?'Code':'Name'}[k]
+   const cap={visible:'Publish on the selected storefronts',featured:'Show in Top picks',inquiries:'Show contact form',subscribe:'Show newsletter signup',restock:'Show restock requests',feedback:'Accept reviews for moderation',banner:'Homepage image',headline:'Homepage title',subtitle:'Homepage description',delivery:'Delivery policy',returns:'Return policy',id:'SKU',listing:'Country page',usd:'US price ($)',gbp:'UK price (£)',gallery:'Gallery paths, comma separated',image:'Image path or HTTPS URL',freeAt:'Free delivery from',taxRates:'Included tax in basis points, e.g. NY:800',quoteOnly:'Quote-only SKUs',exclude:'Excluded regions',noPOBox:'Block PO boxes',accent:'Accent colour #RRGGBB',name:view==='coupons'?'Code':'Name'}[k]
    const wrap=add(form,'label',(cap||k[0].toUpperCase()+k.slice(1))+(key.endsWith('?')&&!['listing','usd','gbp'].includes(k)?' (optional)':''))
-   const el=add(wrap,options?'select':['message','notes','description','gallery'].includes(k)?'textarea':'input')
+   const el=add(wrap,options?'select':['message','notes','description','gallery','delivery','returns'].includes(k)?'textarea':'input')
    el.name=k
    const choose=k==='listing'||k==='category'
    if(choose)add(el,'option',k==='category'?'Select a category':'Select a country page').value=''
    if(options)for(const v of options)add(el,'option',k==='listing'?countryPages[v]:v).value=v
-   if(['published','consent','enabled','noPOBox'].includes(k)){el.type='checkbox';el.checked=!!data[k]}
+   if(['published','consent','enabled','noPOBox','visible','featured','inquiries','subscribe','feedback','restock'].includes(k)){el.type='checkbox';el.checked=!!data[k]}
    else{
     el.value=k==='id'?record?.id||'':data[k]??(choose?'':options?.[0]??(k==='shipping'?'0':''))
     el.required=choose||!key.endsWith('?')
@@ -98,7 +110,7 @@
    if(record&&(k==='id'||k==='market'||k==='name'&&['coupons'].includes(view)))el.disabled=true
    inputs[k]=el
    if(k==='image'&&view==='media'&&data.image?.startsWith('api/image?'))el.readOnly=true
-   if(k==='image'&&view!=='media'||k==='gallery')photos.field(form,el,k==='gallery')
+   if(k==='image'&&view!=='media'||k==='gallery'||k==='banner')photos.field(form,el,k==='gallery')
   }
   if(view==='products')field('id')
   workspaceFields[view].split(' ').forEach(field)
@@ -146,7 +158,7 @@
   input.oninput=()=>{for(const tr of t.rows)tr.hidden=!tr.textContent.toLowerCase().includes(input.value.trim().toLowerCase())}
   for(const r of data){
    const d=r.data
-   const details=view==='products'?[d.category,d.listing!=='GB'?'USA $'+d.usd:'',d.listing!=='US'?'UK £'+d.gbp:''].filter(Boolean).join(' · '):Object.entries(d).filter(([k,v])=>v!==''&&k!=='name').map(([k,v])=>k+': '+String(v).slice(0,220)).join('\n')
+   const details=view==='products'?[d.visible?'Published':'Draft',d.featured?'Top pick':'',d.category,d.listing!=='GB'?'USA $'+d.usd:'',d.listing!=='US'?'UK £'+d.gbp:''].filter(Boolean).join(' · '):Object.entries(d).filter(([k,v])=>v!==''&&k!=='name').map(([k,v])=>k+': '+String(v).slice(0,220)).join('\n')
    const cells=row(t,[(d.name||d.email||d.source||r.id)+(view==='products'?'\n'+r.id:''),details,''])
    if(d.image){const im=add(cells[0],'img');im.loading='lazy';im.referrerPolicy='no-referrer';im.src=d.image.startsWith('https:')?d.image:'/'+d.image;im.alt=''}
    if(view==='media')button(cells[2],'Copy path',async e=>{
@@ -154,6 +166,20 @@
     try{await navigator.clipboard.writeText(d.image);btn.textContent='Copied'}catch{prompt('Copy image path',d.image)}
    })
    if(rights.edit)button(cells[2],'Edit',()=>editor(r))
+   if(view==='products'&&rights.remove){
+    button(cells[2],'Delete',async()=>{
+     if(confirm('Move '+d.name+' ('+r.id+') to trash? It will be removed from the storefront. Orders and stock are kept.'))await load(view,'workspace',{op:'trash',section:view,key:r.id,revision:r.revision,confirmed:true})
+    }).className='delete-media'
+   }
+   if(['contact','waitlist','emails','suppliers'].includes(view)&&d.email){
+    const link=add(cells[2],'a','Draft email')
+    link.href='mailto:'+encodeURIComponent(d.email)+'?subject='+encodeURIComponent(d.subject||'Baytak '+(d.sku||'support'))+'&body='+encodeURIComponent(view==='emails'?d.message:'')
+   }
+   if(view==='whatsapp'&&d.phone){
+    const link=add(cells[2],'a','Open chat')
+    link.href='https://wa.me/'+d.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(d.message)
+    link.rel='noopener noreferrer';link.target='_blank'
+   }
    if(view==='media'&&rights.remove){
     const del=button(cells[2],'Delete',async()=>{
      const upload=d.image==='api/image?id='+r.id
@@ -177,9 +203,13 @@
   if(view==='dashboard')return overview()
   if(view==='phone-app')return note('Open this workspace in Chrome and create a shortcut to this page. The shortcut requires a connection. Push alerts are not configured.')
   if(view==='ai'){
-   note('Rule-based checks · No customer data sent to an AI provider.')
-   for(const s of stats.stock)note(s.market+' · '+s.empty+' out of stock')
-   for(const t of stats.totals)note(t.market+' · '+t.waiting+' orders awaiting dispatch')
+   return checks()
+
+  }
+  if(view==='history'){
+   const t=rows(['Time','Section','Record','Action','By'])
+   for(const d of data)row(t,[new Date(d.changed).toLocaleString(),label(d.section),d.id,d.operation,d.actor])
+   if(!data.length)note('No changes recorded yet.')
    return
   }
   if(view==='analytics'){
@@ -189,7 +219,7 @@
   }
   if(view==='archive'){
    const t=rows(['Section','Record','Archived','Actions'])
-   for(const r of data)button(row(t,[label(r.section),r.id,new Date(r.updated).toLocaleString(),''])[3],'Restore',()=>change('restore',r))
+   for(const r of data)button(row(t,[label(r.section),[r.trashed?'Trash':'Archive',r.name,r.id].filter(Boolean).join(' · '),new Date(r.updated).toLocaleString(),''])[3],'Restore',()=>change('restore',r))
    return
   }
   if(workspaceFields[view])return records(data,bar)
@@ -222,10 +252,12 @@
     })
    }
   }else if(view==='inventory'){
+   for(const m of ['','US','GB'])button(bar,m||'All markets',()=>{marketFilter=m;render(data)}).classList.toggle('active',m===marketFilter)
    const t=rows(['Product','SKU','Market','Available','Actions'])
    const input=add(bar,'input');input.placeholder='Find by product or SKU'
    input.oninput=()=>{for(const r of t.rows)r.hidden=!r.textContent.toLowerCase().includes(input.value.trim().toLowerCase())}
    for(const o of data){
+    if(marketFilter&&o.market!==marketFilter)continue
     const cells=row(t,[names.get(o.sku),o.sku,o.market,o.available,''])
     if(manager)button(cells[4],'Adjust',()=>{
      const v=prompt('Available units excluding existing holds',o.available)
@@ -250,7 +282,7 @@
   loading=true;$('#msg').textContent='Working…'
   try{
    const saved=action?await api(action,args):null
-   if(!stats||['dashboard','products','ai','inventory'].includes(tab)||action){
+   if(!stats||['dashboard','products','ai','inventory','profile'].includes(tab)||action){
     stats=await panel('overview')
     for(const [id,name] of stats.names)names.set(id,name)
    }
@@ -262,7 +294,7 @@
     data=items
    }
    else if(workspaceFields[tab])data=await panel('list',{section:tab})
-   else if(['analytics','archive'].includes(tab))data=await panel(tab)
+   else if(['analytics','archive','history'].includes(tab))data=await panel(tab)
    else if(['orders','events','inventory','accounting'].includes(tab))data=await api(tab==='accounting'?'summary':tab,{offset,id:filter})
    view=tab;$('#login').hidden=true;$('#app').hidden=false;$('#exit').hidden=false
    render(data);$('#msg').textContent=saved?.deleted?'Media deleted.':saved?.state?'Refund status: '+saved.state:''

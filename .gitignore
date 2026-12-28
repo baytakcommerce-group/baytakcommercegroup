@@ -5,3 +5,4 @@ public/
 *.log
 *.local
 
+store-build/

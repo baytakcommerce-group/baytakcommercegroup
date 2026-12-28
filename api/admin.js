@@ -22,11 +22,17 @@ async function run(q,b,user){
  authorize(role,b.action)
  switch(b.action){
  case 'summary':return (await q.query(`SELECT currency,count(*) orders,sum(cents-refunded) net FROM baytak_orders WHERE mode=$1 AND status='paid' GROUP BY currency`,[mode])).rows
- case 'inventory':return (await q.query('SELECT market,sku,available FROM bt_inventory WHERE mode=$1 ORDER BY market,sku',[mode])).rows
+ case 'inventory':{
+  const panel=require('./_lib/panel')
+  const catalog=panel.merged('products',await panel.rowsFor(q,mode,['products']))
+  const inventory=(await q.query('SELECT market,sku,available FROM bt_inventory WHERE mode=$1 ORDER BY market,sku',[mode])).rows
+  return inventory.filter(i=>catalog.some(r=>!r.archived&&r.id===i.sku&&panel.listed(r.data,i.market)))
+ }
  case 'set':{
   if(!Number.isInteger(b.qty)||b.qty<0||b.qty>100000||!['GB','US'].includes(b.market)||typeof b.sku!=='string'||!/^[A-Z0-9]{1,32}$/.test(b.sku))fail(422,'Invalid stock.')
   const r=await q.query(`UPDATE bt_inventory SET available=$4 WHERE mode=$1 AND market=$2 AND sku=$3 AND available=$5 RETURNING sku`,[mode,b.market,b.sku,b.qty,b.previous])
   if(!r.rows.length)fail(409,'Stock changed. Refresh first.')
+  await q.query("INSERT INTO bt_changes(mode,section,id,operation,actor) VALUES($1,'inventory',$2,$3,$4)",[mode,b.market+' '+b.sku,b.previous+' → '+b.qty,name])
   await ops.log(q,null,b.sku+' stock '+b.previous+' → '+b.qty,name,randomUUID())
   return {ok:true}
  }
@@ -56,6 +62,7 @@ module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
  try{
   if(req.method!=='POST'||!process.env.PAY_ORIGIN||req.headers.origin!==process.env.PAY_ORIGIN||!/^application\/json\b/.test(req.headers['content-type']||''))fail(403,'Access denied.')
+  if(process.env.VERCEL_ENV==='production'&&p.mode()!=='live')fail(503,'Production requires live configuration.')
   if(!['test','live'].includes(p.mode())||p.mode()==='live'&&process.env.VERCEL_ENV!=='production')fail(503,'Admin unavailable.')
   const panel=require('./_lib/panel')
   const user=authenticate(req.headers.authorization)

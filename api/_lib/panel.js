@@ -7,12 +7,15 @@ const {products,store}=require('../../catalog')
 const markets=require('../../markets')
 const paths={media:'media-library',settings:'store-settings',contact:'contact-inquiries',pages:'cms-pages',faq:'faqs',addons:'add-ons',whatsapp:'contact-inquiries',emails:'contact-inquiries'}
 const has=(o,k)=>Object.hasOwn(o,k)
-const flags=['published','enabled','noPOBox','consent']
+const flags=['published','enabled','noPOBox','consent','visible','featured','inquiries','subscribe','restock','feedback']
 const money=s=>{if(!/^\d{1,6}(\.\d{1,2})?$/.test(s))fail(422,'Enter a valid amount with up to two decimals.');return Math.round(Number(s)*100)}
 const check=(v,msg)=>{if(!v)fail(422,msg)}
 function permit(role,section,verb){
  if(!has(fields,section))return false
  return !!allowed('/admin/'+(paths[section]||section),verb)?.includes(role)
+}
+function visible(r,mode){
+ return !r.archived&&(r.data.visible===true||mode==='test'&&r.data.visible===undefined)
 }
 function base(section){
  if(section==='products')return products.map(p=>({id:p.id,revision:0,data:{name:p.name,category:p.category,description:p.description||'',image:p.image,gallery:(p.images||[]).join(', '),usd:String(markets.US.prices[p.id]??''),gbp:String(markets.GB.prices[p.id]??'')}}))
@@ -45,6 +48,7 @@ function validate(section,input){
  if(d.email)check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email),'Check email.')
  if(d.market)check(['US','GB'].includes(d.market),'Select market.')
  if(section==='products'){
+  if(input?.visible===undefined)delete d.visible
   d.listing=listing(d)
   check(['US','GB','both'].includes(d.listing),'Choose a country page.')
   check(!listed(d,'US')||d.usd,'Enter the US price in dollars.')
@@ -53,6 +57,7 @@ function validate(section,input){
   check(skus(d.gallery).every(image),'Invalid gallery path.')
  }
  if(section==='settings'){
+  if(d.banner)check(image(d.banner),'Check banner image.')
   money(d.shipping);if(d.freeAt)money(d.freeAt)
   check(!d.accent||/^#[0-9a-f]{6}$/i.test(d.accent),'Use #RRGGBB.')
   check(skus(d.taxRates).every(t=>/^[A-Z]{2}:(?:\d{1,4}|10000)$/.test(t)),'Use NY:800 or GB:2000, separated by commas.')
@@ -74,7 +79,10 @@ async function snapshot(q,mode,privateRules=false,lock=false){
  const prices={US:{},GB:{}},rules={},design={}
  for(const m of ['US','GB']){
   const s=rows.find(r=>r.section==='settings'&&r.id===m&&!r.archived)?.data
-  if(s?.enabled)design[m]={announcement:s.announcement,accent:s.accent}
+  if(s?.enabled){
+   const {announcement,accent,headline,subtitle,banner,delivery,returns,inquiries,subscribe,restock,feedback}=s
+   design[m]={announcement,accent,headline,subtitle,banner,delivery,returns,inquiries,subscribe,restock,feedback}
+  }
   if(privateRules){
    const rule=JSON.parse(process.env['RULES_'+m]||'{}')
    if(s?.enabled)Object.assign(rule,{shipping:money(s.shipping),freeAt:s.freeAt?money(s.freeAt):null,noPOBox:s.noPOBox,exclude:skus(s.exclude),quoteOnly:skus(s.quoteOnly),includedTaxBps:Object.fromEntries(skus(s.taxRates).map(t=>{const [z,v]=t.split(':');return [z,Number(v)]}))})
@@ -88,11 +96,11 @@ async function snapshot(q,mode,privateRules=false,lock=false){
  }
  const items=[]
  for(const r of merged('products',rows)){
-  if(r.archived)continue
+  if(!visible(r,mode))continue
   const d=r.data
-  if(listed(d,'US'))prices.US[r.id]=money(d.usd)/100
-  if(listed(d,'GB'))prices.GB[r.id]=money(d.gbp)/100
-  if(!privateRules)items.push({id:r.id,name:d.name,image:d.image,description:d.description,category:d.category,images:skus(d.gallery)})
+  if((mode==='test'||design.US)&&listed(d,'US'))prices.US[r.id]=money(d.usd)/100
+  if((mode==='test'||design.GB)&&listed(d,'GB'))prices.GB[r.id]=money(d.gbp)/100
+  if(!privateRules&&(prices.US[r.id]||prices.GB[r.id]))items.push({featured:!!d.featured,id:r.id,name:d.name,image:d.image,description:d.description,category:d.category,images:skus(d.gallery)})
  }
  if(privateRules)return {prices,rules}
  const categories=merged('categories',rows).filter(r=>!r.archived).map(r=>r.data)
@@ -110,28 +118,47 @@ async function run(q,b,user,mode){
     coalesce(sum(cents-refunded) FILTER(WHERE status='paid'),0) net,
     coalesce(sum(refunded),0) refunds,count(*) FILTER(WHERE stage='processing') waiting
     FROM baytak_orders WHERE mode=$1 GROUP BY market,currency`,[mode])).rows
-  const stock=(await q.query('SELECT market,count(*) items,count(*) FILTER(WHERE available=0) empty,sum(available) units FROM bt_inventory WHERE mode=$1 GROUP BY market',[mode])).rows
-  const list=merged('products',await rowsFor(q,mode,['products']))
-  return {rights,totals:role==='support'?[]:totals,stock,names:list.map(r=>[r.id,r.data.name])}
+
+  const records=await rowsFor(q,mode,['products','settings','profile'])
+  const list=merged('products',records)
+  const counts=(await q.query('SELECT market,sku,available FROM bt_inventory WHERE mode=$1',[mode])).rows
+  const stock=['US','GB'].map(m=>{
+   const ids=new Set(list.filter(r=>!r.archived&&listed(r.data,m)).map(r=>r.id))
+   const active=counts.filter(i=>i.market===m&&ids.has(i.sku))
+   return {market:m,items:active.length,empty:active.filter(i=>!i.available).length,units:active.reduce((sum,i)=>sum+i.available,0)}
+  })
+  const provider=require('./providers')
+  const checks=['US','GB'].map(m=>{
+   const selected=list.filter(r=>visible(r,mode)&&listed(r.data,m))
+   const status=records.find(r=>r.section==='settings'&&r.id===m&&!r.archived)?.data
+   const {methods}=provider.config(m)
+   const stock=new Map(counts.filter(x=>x.market===m).map(x=>[x.sku,x.available]))
+   const empty=selected.filter(r=>!stock.get(r.id)).map(r=>r.id)
+   return {market:m,selected:selected.length,empty,ready:!!status?.enabled,policies:!!(status?.delivery&&status?.returns),methods}
+  })
+  const profile=records.find(r=>r.section==='profile'&&r.id===name&&!r.archived)?.data.name
+  return {rights,checks,profile,drafts:list.filter(r=>!r.archived&&!visible(r,mode)).length,totals:role==='support'?[]:totals,stock,names:list.map(r=>[r.id,r.data.name])}
  }
+ if(op==='history')return (await q.query('SELECT section,id,operation,actor,changed FROM bt_changes WHERE mode=$1 ORDER BY seq DESC LIMIT 150',[mode])).rows
  if(op==='analytics'){
   if(role==='support')fail(403,'Permission denied.')
   return (await q.query(`SELECT (paid_at AT TIME ZONE 'UTC')::date::text AS "day",currency,method,count(*) orders,sum(cents) gross,sum(refunded) refunded,sum(cents-refunded) net FROM baytak_orders WHERE mode=$1 AND status='paid' GROUP BY 1,2,3 ORDER BY 1 DESC LIMIT 365`,[mode])).rows
  }
  if(op==='archive'){
   if(!['owner','manager'].includes(role))fail(403,'Permission denied.')
-  return (await q.query("SELECT section,id,revision,updated FROM bt_panel WHERE mode=$1 AND archived ORDER BY updated DESC",[mode])).rows.filter(r=>permit(role,r.section,'DELETE'))
+  return (await q.query("SELECT section,id,revision,updated,data->>'name' AS name,data->>'trashed' AS trashed FROM bt_panel WHERE mode=$1 AND archived ORDER BY updated DESC",[mode])).rows.filter(r=>permit(role,r.section,'DELETE'))
  }
  if(!permit(role,section,op==='list'?'GET':op==='save'?'POST':'DELETE'))fail(403,'Permission denied.')
  if(op==='list'){
   const rows=merged(section,await rowsFor(q,mode,[section])).filter(r=>!r.archived&&(section!=='profile'||r.id===name))
-  if(section==='products')return rows.map(r=>({...r,data:{...r.data,listing:listing(r.data)}}))
+  if(section==='products')return rows.map(r=>({...r,data:{...r.data,visible:visible(r,mode),listing:listing(r.data)}}))
   return rows
  }
+ const trash=section==='products'&&op==='trash'&&b.confirmed===true
  const deleting=section==='media'&&op==='deleteMedia'&&b.confirmed===true
- check(deleting||['save','remove','restore'].includes(op),'Invalid action.')
+ check(trash||deleting||['save','remove','restore'].includes(op),'Invalid action.')
  await q.query('SELECT pg_advisory_xact_lock(719824)')
- const rows=await rowsFor(q,mode,[...new Set([section,'products','categories'])])
+ const rows=await rowsFor(q,mode,[...new Set([section,'products','categories','settings'])])
  const d=op==='save'?validate(section,b.data):null
  let id=b.key||randomUUID()
  if(section==='profile')id=name
@@ -142,6 +169,10 @@ async function run(q,b,user,mode){
  const old=merged(section,rows).find(r=>r.id===id)
  if((old?old.revision:-1)!==b.revision||!!old?.archived!==(op==='restore'))fail(409,'Record changed. Refresh and retry.')
  check(old||op==='save','Record missing.')
+ if(trash){
+  const active=await q.query("SELECT id FROM baytak_orders WHERE mode=$1 AND (held OR stage IN ('processing','review','shipped')) AND items @> $2::jsonb LIMIT 1",[mode,JSON.stringify([{id}])])
+  if(active.rows.length)fail(409,'Complete the open order first: '+active.rows[0].id)
+ }
  if(deleting){
   // The same transaction lock also guards product edits, restores and uploads.
   const path=old.data.image
@@ -155,11 +186,11 @@ async function run(q,b,user,mode){
      return url.pathname==='/api/image'&&url.searchParams.get('id')===id
     }catch{return false}
    }
-   for(const type of ['products','categories','media']){
+   for(const type of ['products','categories','media','settings']){
     for(const ref of merged(type,rows)){
      if(type==='media'&&ref.id===id)continue
-     if(![ref.data.image,...skus(ref.data.gallery||'')].some(matches))continue
-     const where=type==='products'?'product '+ref.id:type==='categories'?'category '+ref.data.name:'media link '+ref.data.name
+     if(![ref.data.image,ref.data.banner,...skus(ref.data.gallery||'')].some(matches))continue
+     const where=type==='products'?'product '+ref.id:type==='settings'?'settings '+ref.id:type==='categories'?'category '+ref.data.name:'media link '+ref.data.name
      fail(409,'Photo used by '+where+'. '+(ref.archived?'Restore that record first, then remove the photo.':'Remove or replace it there first.'))
     }
    }
@@ -172,7 +203,7 @@ async function run(q,b,user,mode){
  const data=d||old.data
  if(section==='media'&&old?.data.image.startsWith('api/image?')&&data.image!==old.data.image)fail(422,'Uploaded files keep their original path.')
  if(op==='save'){
-  const ids=[data.image,...skus(data.gallery||'')].filter(s=>s?.startsWith('api/image?id=')).map(s=>s.split('=')[1])
+  const ids=[data.image,data.banner,...skus(data.gallery||'')].filter(s=>s?.startsWith('api/image?id=')).map(s=>s.split('=')[1])
   if(ids.length){
    const found=await q.query("SELECT id FROM bt_panel WHERE mode=$1 AND section='image-blob' AND id=ANY($2)",[mode,ids])
    check(found.rows.length===new Set(ids).size,'Choose an existing upload.')
@@ -183,16 +214,15 @@ async function run(q,b,user,mode){
   if(old&&(op==='remove'||data.name!==old.data.name))check(!merged('products',rows).some(r=>!r.archived&&r.data.category===old.data.name),'Move products first.')
   check(!merged(section,rows).some(r=>r.id!==id&&!r.archived&&r.data.name===data.name),'Category already exists.')
  }
- if(section==='products'&&op!=='remove'){
+ if(section==='products'&&!trash&&op!=='remove'){
+  if(op==='restore')delete data.trashed
   check(merged('categories',rows).some(r=>!r.archived&&r.data.name===data.category),'Create the category first.')
   for(const m of ['US','GB'])if(listed(data,m))await q.query('INSERT INTO bt_inventory(mode,market,sku,available) VALUES($1,$2,$3,0) ON CONFLICT DO NOTHING',[mode,m,id])
  }
  if(section==='redirects'&&op!=='remove')check(!rows.some(r=>r.section===section&&r.id!==id&&!r.archived&&(r.data.source===data.source||r.data.target===data.source||r.data.source===data.target)),'Redirect chains are not supported.')
  await q.query(`INSERT INTO bt_panel(mode,section,id,data,editor,archived) VALUES($1,$2,$3,$4,$5,$6)
- ON CONFLICT(mode,section,id) DO UPDATE SET revision=bt_panel.revision+1,data=excluded.data,archived=excluded.archived,editor=excluded.editor,updated=now()`,[mode,section,id,JSON.stringify(data),name,op==='remove'])
+ ON CONFLICT(mode,section,id) DO UPDATE SET revision=bt_panel.revision+1,data=excluded.data,archived=excluded.archived,editor=excluded.editor,updated=now()`,[mode,section,id,JSON.stringify(trash?{...data,trashed:true}:data),name,trash||op==='remove'])
  await q.query('INSERT INTO bt_changes(mode,section,id,operation,actor) VALUES($1,$2,$3,$4,$5)',[mode,section,id,op,name])
  return {ok:true}
 }
-module.exports={run,snapshot,validate,permit}
-
-
+module.exports={run,snapshot,validate,permit,visible,merged,rowsFor,listed}

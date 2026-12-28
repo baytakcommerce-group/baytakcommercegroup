@@ -106,3 +106,11 @@ test('Provider adapter contracts and Stripe cancellation',async()=>{
  assert.equal((await submit({...o,method:'paypal',payment_id:'cap'},{id:'test',cents:50})).state,'completed')
  }finally{provider.stripe=saved;provider.paypal=pp}
 })
+
+test('Two checkout requests for one unit leave one hold and no negative stock',async()=>{
+ await db.query("UPDATE bt_inventory SET available=1 WHERE mode='test' AND sku='B100' AND market='US'")
+ const results=await Promise.allSettled([create(),create()])
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
+ assert.match(results.find(r=>r.status==='rejected').reason.message,/Out of stock/)
+ assert.equal(await available(),0)
+})

@@ -1,6 +1,6 @@
 launchBaytak(function(products,region,openRegions,geo){
 const $=s=>document.querySelector(s), main=$('main'), modal=$('#panel');
-const extras=published.filter(x=>!['reviews','redirects'].includes(x.section))
+const extras=published.filter(x=>!['reviews','redirects','faq'].includes(x.section)&&(x.section!=='collections'||x.skus.split(',').some(id=>products.some(p=>p.id===id.trim()))))
 const design=brand[region.code]||{}
 if(design.announcement){
  const msg=document.createElement('div');msg.textContent=design.announcement
@@ -13,7 +13,7 @@ if(extras.length){
  for(const x of extras){
   const a=document.createElement('a');a.href='#read/'+x.id;a.textContent=x.name;a.style.marginRight='20px';menu.append(a)
  }
- document.body.append(menu)
+ (document.querySelector('footer')||document.body.lastElementChild).before(menu)
 }
 const uk=region.code==='GB',salesEmail=region.email,code=region.code
 const only='Available for orders in the '+region.label+' only.'
@@ -67,7 +67,7 @@ const galleryPick=(i)=>products.find(p=>p.category===cats[i].name)
 const lifestyle=p=>p?.images?.filter(Boolean).at(-1)||p?.image
 for(let i=0;i<cats.length;i++){
  const p=galleryPick(i)
- if(p&&(uk||i>=7))cats[i].image=lifestyle(p)
+ if(p&&!cats[i].image)cats[i].image=lifestyle(p)
 }
 const available=i=>Boolean(galleryPick(i))
 const usStates='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
@@ -106,20 +106,25 @@ const saveBtn=p=>`<button class="heart" data-save="${p.id}" aria-label="Save ${e
 function cards(list){return '<div class="grid">'+list.map(p=>`<article>
 <a href="#item/${p.id}"><div class="pic">${photo(p.image,p.name)}</div><small>${esc(p.category)}</small><h3>${esc(p.name)}</h3></a>
 ${saveBtn(p)}<div class="row"><b>${price(p.price)}</b></div>${actions(p)}</article>`).join('')+'</div>'}
-const picks=[0,1,2,4,7,10,11,12].map(galleryPick).filter(Boolean)
+const featured=products.filter(p=>p.featured)
+const picks=featured.length?featured:[0,1,2,4,7,10,11,12].map(galleryPick).filter(Boolean)
 const budget=products.filter(p=>p.price<10)
 const categoryLinks=()=>cats.map((c,i)=>!available(i)?"":`<a href="#cat/${i}">${esc(c.name)}${icon('right')}</a>`).join('')
 const slides=[
  ['Baytak · '+region.name,'Everyday finds.','Better living.','Explore tech, home, fashion and more, all in one place.','shop','Shop all products',uk?'uk-hero.jpg':store.hero],
  ['Home & kitchen','Small details.','Cozy spaces.','From your first cup of coffee to the last light of the day.','cat/1','Shop home',cats[1].image],
  ['Sports & outdoors',uk?'Move more.':'Pack light.','Go further.','Explore everyday gear for an active routine.','cat/4','Shop outdoors',cats[4].image]]
+if(design.headline){slides[0][1]=esc(design.headline);slides[0][2]=''}
+if(design.subtitle)slides[0][3]=esc(design.subtitle)
+if(design.banner)slides[0][6]=design.banner
+for(let i=slides.length-1;i>0;i--)if(!available(Number(slides[i][4].split('/')[1])))slides.splice(i,1)
 function hero(){
  const [tag,a,b,desc,url,label,img]=slides[slide]
  $('.hero').className='hero slide'+slide
  $('.hero').innerHTML=`<img class="back" fetchpriority="high" src="${esc(img)}" alt=""><div class="wrap"><div class="copy">
 <div class="kicker">${tag}</div><h1>${a}<br><em>${b}</em></h1><p>${desc}</p>${link(url,label,'btn')}
 <div class="pager"><button data-slide="-1" aria-label="Previous slide">${icon('left')}</button><button data-slide="1" aria-label="Next slide">${icon('right')}</button>
-0${slide+1}<div class="line"><i style="left:${slide*100/3}%"></i></div><span>03</span></div></div></div>`
+0${slide+1}<div class="line"><i style="left:${slide*100/slides.length}%"></i></div><span>0${slides.length}</span></div></div></div>`
 }
 
 function shelf(i){
@@ -133,7 +138,7 @@ ${helpDesk.strip}
 <section class="wrap block categories" id="departments">${head('Shop by category','shop','All '+products.length+' products')}
 <div class="tiles">${cats.map((c,i)=>!available(i)?"":`<a href="#dept-${i}">${photo(c.image)}<b>${esc(c.name)}</b></a>`).join('')}</div></section>
 ${shelf(0)}${shelf(12)}
-<section class="wrap pair">${[[0,uk?'Stay connected.':'Sound on.','Shop electronics'],[1,'At home.','Shop home & kitchen']].map(([i,title,action])=>`<a href="#cat/${i}">${photo(cats[i].image)}<div><h2>${title}</h2>${action} ${icon('arrow')}</div></a>`).join('')}</section>
+<section class="wrap pair">${[[0,uk?'Stay connected.':'Sound on.','Shop electronics'],[1,'At home.','Shop home & kitchen']].filter(([i])=>available(i)).map(([i,title,action])=>`<a href="#cat/${i}">${photo(cats[i].image)}<div><h2>${title}</h2>${action} ${icon('arrow')}</div></a>`).join('')}</section>
 ${shelf(2)}${shelf(11)}
 <section class="wrap block split feature travel"><div>${photo(uk?lifestyle(find('BT236'))||cats[11].image:cats[4].image,'Travel essentials')}</div><div><div class="kicker">Shop the set</div><h2>Ready for the road.</h2>
 <p>Pack a day bag with the little things that make travel easier.</p>
@@ -147,13 +152,17 @@ ${order.slice(14).map(shelf).join('')}
 <section id="delivery-info"><div class="wrap split block"><div><div class="kicker">Baytak delivery</div><h2>From our store to your door.</h2><p>Shop directly with Baytak. We coordinate delivery with our shipping partners and help with questions before and after your purchase.</p>
 ${link('help','Delivery & returns','btn')}</div><div id="video-slot">${store.videoUrl?`<button class="poster" data-video>${photo(store.videoPoster)}<b>▶ &nbsp; ${esc(store.videoTitle)}</b></button>`:photo(store.videoPoster,'Packing a shipment')}</div></div></section>
 <section id="help" class="wrap block faq"><h2>Shopping with Baytak</h2><div>${[
+...published.filter(x=>x.section==='faq').map(x=>[esc(x.name),esc(x.description)]),
 ['How do I place an order?','Use Buy Now for one product or check out from your cart. Enter your delivery details, then choose online payment when available, or request a final quote via WhatsApp or email.'],
 ['Where do you deliver?',only+' Your current location and delivery address must match this store. Some items may arrive separately.'],
 ['How do I pay?','Choose a debit or credit card, PayPal or Stripe Checkout when available. For a quote, wait for our confirmed total before paying. We do not accept cash on delivery. Never send card or bank details by message.'],
 ['Are the photos and prices final?','Images are illustrative. Online checkout shows your final total in '+region.currency+'. For quote requests, we confirm delivery and applicable taxes separately.'],
 ['How do I track or return an order?','Contact Baytak with your order reference for tracking or return instructions. Please confirm the return window before purchase and the address before shipping anything back.']
 ].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`
+ if(!travel.length||travel.some(p=>unavailable.has(p.id)))main.querySelector('.travel')?.remove()
+ if(!weekends.length)main.querySelector('#story')?.remove()
  hero()
+ if(slides.length===1)main.querySelector('.hero .pager')?.remove()
 
 
 }
@@ -171,9 +180,37 @@ function listing(title,list){
  }
  $('#filter').onchange=$('#sort').onchange=update;update()
 }
+function inboxForm(section,sku=''){
+ const [flag,title]=({contact:['inquiries','Ask a question'],newsletter:['subscribe','Subscribe to updates'],waitlist:['restock','Request a stock alert'],reviews:['feedback','Write a review']})[section]
+ if(!design[flag])return ''
+ return '<details class="customer-form"><summary>'+title+'</summary><form data-inbox="'+section+'" data-sku="'+esc(sku)+'">'+
+ (section==='newsletter'?'':'<label>Display name<input name="name" maxlength="80" required></label>')+
+ (section==='reviews'?'<label>Rating<select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>':'<label>Email<input type="email" name="email" required maxlength="254"></label>')+
+ (['contact','reviews'].includes(section)?'<label>Message<textarea name="message" maxlength="1500" required></textarea></label>':'')+
+ '<label><input name="consent" type="checkbox" required> '+({newsletter:'Email me store updates.',contact:'Use my details to reply.',waitlist:'Email me when this product returns.',reviews:'Publish my display name and review after moderation.'})[section]+'</label><button type="submit" class="btn">Submit</button><p role="status"></p></form></details>'
+}
+function soldOut(id){return '<p class="unavailable">Out of stock</p>'+inboxForm('waitlist',id)}
+const forms=inboxForm('contact')+inboxForm('newsletter')
+if(forms)document.querySelector('main').insertAdjacentHTML('afterend','<section class="wrap block">'+forms+'</section>')
+document.addEventListener('submit',async event=>{
+ const f=event.target
+ if(!f.matches('form[data-inbox]'))return
+ event.preventDefault()
+ const btn=f.querySelector('button'),msg=f.querySelector('[role=status]')
+ if(btn.disabled)return
+ btn.disabled=true;msg.textContent='Saving…'
+ try{
+  const body={...Object.fromEntries(new FormData(f)),...f.dataset,market:code,consent:f.elements.consent.checked}
+  const response=await fetch('/api/inbox',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
+  if(!response.ok)throw Error()
+  f.reset();msg.textContent='Thank you. Your submission was received.'
+ }catch{msg.textContent='Please check your details and try again later.'}
+ finally{btn.disabled=false}
+})
+
 let unavailable=new Set()
 function actions(p){
- if(unavailable.has(p.id))return '<p class="unavailable">Out of stock</p>'
+ if(unavailable.has(p.id))return soldOut(p.id)
  return `<div class="actions"><button data-add="${p.id}">Add to Cart</button><button data-now="${p.id}">Buy Now</button></div>`
 }
 function detail(p){
@@ -194,7 +231,7 @@ function detail(p){
  ${helpDesk.product}
  <details open><summary>Product details</summary><div class="row spec">Item number <b>${esc(p.id)}</b></div>
  ${Object.entries(p.specs||{}).map(([k,v])=>`<div class="row spec">${esc(k)}<b>${esc(v)}</b></div>`).join('')}</details>
- <details><summary>Shipping & returns</summary><p>We’ll confirm delivery timing and return terms for your address before you pay. For help with an existing order, <a class="blue" href="#contact">contact Baytak</a>.</p></details>
+ <details><summary>Shipping & returns</summary><p>${esc([design.delivery,design.returns].filter(Boolean).join(' ')||'We’ll confirm delivery timing and return terms for your address before you pay.')} For help with an existing order, <a class="blue" href="#contact">contact Baytak</a>.</p></details>
  </div></section>${head('You may also like')}${cards([...products.filter(x=>x.category===p.category),...picks.filter(x=>x.category!==p.category)].filter(x=>x!==p).slice(0,4))}</div>`
  let current=0
  function show(i){
@@ -238,6 +275,7 @@ function checkout(id,q){
  if(id&&!find(id)){wrongStore();return}
  const product=find(id)
  const list=id?(product?[{product,qty:Math.min(999,Math.max(1,parseInt(q)||1))}]:[]):items()
+ if(list.some(x=>unavailable.has(x.product.id))){main.innerHTML='<section class="wrap block"><h1>Item out of stock</h1>'+link('cart','Review cart','btn')+'</section>';return}
  if(!list.length){main.innerHTML='<div class="wrap block shopping"><h1>No items to check out</h1>'+link('shop','Shop products','btn')+'</div>';return}
 const fields=[['Full name','name','name'],['Email','email','email','email'],['Phone (optional)','phone','tel','tel'],['Street address','address','address-line1'],[uk?'Flat or unit (optional)':'Apartment or suite (optional)','unit','address-line2'],[uk?'Town or city':'City','city','address-level2']]
  main.innerHTML=`<div class="wrap block shopping"><a href="${id?'#item/'+id:'#cart'}">← Back to ${id?'product':'cart'}</a>
@@ -322,6 +360,7 @@ function route(){
  else if(key==='picks')listing('Baytak top picks',picks)
  else if(key==='weekend')listing('The weekend edit',weekends)
  else if(!$('#departments')||!(key==='departments'||/^dept-\d+$/.test(key)))home()
+ if(key==='item'&&find(arg))main.insertAdjacentHTML('beforeend',inboxForm('reviews',arg))
  if(key==='item'&&find(arg))for(const review of published.filter(x=>x.section==='reviews'&&x.sku===arg)){
   const p=document.createElement('p');p.className='wrap block';p.textContent=review.name+' · '+review.rating+'/5 — '+review.message;main.append(p)
  }
@@ -450,6 +489,7 @@ document.addEventListener('click',async e=>{
  const id=d.inc||d.dec||d.remove
  cart[id]=d.remove?0:Math.min(999,cart[id]+(d.inc?1:-1));sync();basket()
  }
+ if('set'in d&&travel.some(p=>unavailable.has(p.id))){note('This set is out of stock.');return}
  if('set'in d){travel.forEach(p=>cart[p.id]=Math.min(999,(cart[p.id]||0)+1));sync();location.hash="cart"}
  if('cart'in d)location.hash='cart'
  
@@ -461,8 +501,9 @@ route()
 fetch('/api/availability?market='+code,{cache:'no-store'}).then(r=>r.json()).then(x=>{
  if(!Array.isArray(x.out)||localStorage.getItem('baytak-market')!==code)return
  unavailable=new Set(x.out)
+ if(travel.some(p=>unavailable.has(p.id)))main.querySelector('.travel')?.remove()
  document.querySelectorAll('[data-now]').forEach(b=>{
-  if(unavailable.has(b.dataset.now))b.parentNode.textContent='Out of stock'
+  if(unavailable.has(b.dataset.now))b.parentNode.outerHTML=soldOut(b.dataset.now)
  })
 }).catch(()=>{})
 return refreshGeo

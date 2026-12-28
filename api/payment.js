@@ -7,6 +7,7 @@ module.exports=async(req,res)=>{
   if(req.method!=='POST'||!/^application\/json\b/i.test(req.headers['content-type']||''))store.fail(405,'POST JSON only.')
   if(Number(req.headers['content-length'])>32000)store.fail(413,'Order too large.')
   const b=req.body||{}
+  if(b.action!=='status'&&!require('./_lib/public-mode')(provider.mode()))store.fail(503,'Store unavailable.')
   if(b.action==='options'){
    const c=provider.config(b.market)
    return res.status(200).json({methods:c.methods,mode:provider.mode()==='live'?'live':'test'})

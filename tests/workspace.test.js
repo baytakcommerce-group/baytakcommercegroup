@@ -84,3 +84,73 @@ test('Country listing controls catalog and checkout without erasing prices or in
  }
  assert.deepEqual((await db.query("SELECT available FROM bt_inventory WHERE sku='QA500' ORDER BY market")).rows,[{available:0},{available:3}])
 })
+test('Owner trash requires confirmation, restores base SKU and preserves stock',async()=>{
+ const key='B101'
+ const args={key,revision:0}
+ const stock=async()=> (await db.query("select available from bt_inventory where sku='B101'")).rows
+ const before=await stock()
+ await assert.rejects(run('products','trash',args))
+ await run('products','trash',{...args,confirmed:true})
+ assert.equal((await panel.snapshot(db,'test',true)).prices.US[key],undefined)
+ const archived=(await run(null,'archive')).find(r=>r.id===key)
+ assert.equal(archived.trashed,'true')
+ await run('products','restore',{key,revision:archived.revision})
+ assert.ok((await panel.snapshot(db,'test')).prices.US[key])
+ assert.deepEqual(await stock(),before)
+ assert.equal((await run(null,'history'))[0].operation,'restore')
+})
+test('Live listings require an enabled market and explicit publication',async()=>{
+ const write=(section,key,data,revision=-1)=>db.transaction(q=>panel.run(q,{op:'save',section,key,data,revision},owner,'live'))
+ await write('settings','US',{market:'US',shipping:'0',enabled:true})
+ assert.equal((await panel.snapshot(db,'live')).items.length,0)
+ const data={category:'Electronics',name:'Live sample',usd:'12.49',image:'mark.svg',featured:true,visible:false}
+ await write('products','QA678',data)
+ assert.deepEqual((await panel.snapshot(db,'live',true)).prices.US,{})
+ await write('products','QA678',{...data,visible:true},1)
+ assert.deepEqual((await panel.snapshot(db,'live',true)).prices.US,{QA678:12.49})
+ assert.equal((await panel.snapshot(db,'live')).items[0].featured,true)
+})
+test('Customer submissions are opt-in, deduplicated and moderated',async()=>{
+ const send=b=>db.transaction(q=>require('../api/inbox').submit(q,'test',b))
+ const b={market:'GB',inbox:'newsletter',email:'test@example.org',consent:true}
+ await assert.rejects(send(b))
+ const existing=(await run('settings','list')).find(x=>x.id==='GB')
+ await save('settings',{market:'GB',shipping:'0',enabled:true,subscribe:true,feedback:true},'GB',existing?.revision??-1)
+ await assert.rejects(send({...b,consent:false}))
+ await send(b);await send(b)
+ assert.equal((await run('newsletter','list')).filter(x=>x.data.email===b.email).length,1)
+ await send({...b,inbox:'reviews',sku:'B108',name:'Buyer',rating:'5',message:'Nice',published:true})
+ assert.equal((await run('reviews','list')).find(x=>x.data.message==='Nice').data.published,false)
+ const s=JSON.stringify(await panel.snapshot(db,'test'))
+ assert.ok(!s.includes(b.email)&&!s.includes('"Nice"'))
+})
+test('Production refuses test mode and missing launch approval',()=>{
+ const allowed=require('../api/_lib/public-mode')
+ const original=process.env
+ try{
+  process.env={VERCEL_ENV:'production'}
+  assert.equal(allowed('test'),false);assert.equal(allowed('live'),false)
+  Object.assign(process.env,{BAYTAK_MANUAL_APPROVED:'yes',PAY_LIVE_CONFIRM:'PRICES_STOCK_AND_SHIPPING_VERIFIED'})
+  assert.equal(allowed('live'),true)
+  process.env.BAYTAK_TEST_COUNTRY='US';assert.equal(allowed('live'),false)
+ }finally{process.env=original}
+})
+
+
+
+test('Product page and sitemap reflect current published items only',async()=>{
+ const old=store.db,origin=process.env.PAY_ORIGIN
+ try{
+  store.db=()=>db;process.env.PAY_ORIGIN='https://example.org'
+  const get=async sku=>{
+   const res={setHeader(){},status(s){this.code=s;return this},end(body){this.body=body}}
+   await require('../api/seo')({method:'GET',query:{sku}},res)
+   return res
+  }
+  assert.equal((await get('QA400')).code,200)
+  assert.match((await get()).body,/QA400.html/)
+  await run('products','trash',{key:'QA400',revision:3,confirmed:true})
+  assert.equal((await get('QA400')).code,404)
+  assert.doesNotMatch((await get()).body,/QA400.html/)
+ }finally{store.db=old;if(origin)process.env.PAY_ORIGIN=origin;else delete process.env.PAY_ORIGIN}
+})

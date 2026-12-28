@@ -5,7 +5,7 @@ function config(market,webhook=false){
  if(!['US','GB'].includes(market))fail(400,'Invalid market.')
  const val=k=>process.env[k]
  const origin=process.env.PAY_ORIGIN
- const ready=!!((webhook||process.env[market+'_PRICING']==='inclusive')&&process.env.PAY_DATABASE_URL&&/^https:\/\/[\w.-]+$/.test(origin||'')&&(mode()==='test'||live()&&process.env.VERCEL_ENV==='production'&&!process.env.BAYTAK_TEST_COUNTRY&&process.env.BAYTAK_MANUAL_APPROVED==='yes'&&process.env.PAY_LIVE_CONFIRM==='PRICES_STOCK_AND_SHIPPING_VERIFIED'))
+ const ready=!!((webhook||process.env[market+'_PRICING']==='inclusive')&&process.env.PAY_DATABASE_URL&&/^https:\/\/[\w.-]+$/.test(origin||'')&&(mode()==='test'&&process.env.VERCEL_ENV!=='production'||live()&&process.env.VERCEL_ENV==='production'&&!process.env.BAYTAK_TEST_COUNTRY&&process.env.BAYTAK_MANUAL_APPROVED==='yes'&&process.env.PAY_LIVE_CONFIRM==='PRICES_STOCK_AND_SHIPPING_VERIFIED'))
  const stripeKey=val('STRIPE_SECRET_KEY'),stripeHook=val('STRIPE_WEBHOOK_SECRET')
  const ppId=val('PAYPAL_CLIENT_ID'),ppKey=val('PAYPAL_CLIENT_SECRET'),ppHook=val('PAYPAL_WEBHOOK_ID')
  const stripeOn=!!(ready&&stripeHook&&stripeKey?.startsWith(live()?'sk_live_':'sk_test_'))

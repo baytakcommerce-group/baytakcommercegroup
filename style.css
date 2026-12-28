@@ -428,3 +428,9 @@ body.awaiting{background:#e8f3ff;min-height:100dvh}
 #countries .choices button[aria-pressed=true] i{background:var(--blue);color:white}
 @media(max-width:680px){.choices [data-region="US"] img{object-position:90% center}.choices [data-region="GB"] img{object-position:76% center}}
 @media(min-width:960px){.count-2 .grid article .actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.customer-form{margin:16px auto;max-width:740px;padding:16px 20px;border:1px solid #d6e1ef;border-radius:16px;background:white;color:#102444}
+.customer-form summary{cursor:pointer;font-weight:650}
+.customer-form label{display:block;margin:16px 0}
+.customer-form :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #bdd0ec;border-radius:10px;margin-top:6px;font:inherit}
+.customer-form button:disabled{opacity:.6}

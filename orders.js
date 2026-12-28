@@ -31,7 +31,7 @@ async function loadWorkspace(){
  brand=j.design
 }
 async function launchBaytak(run){
- try{await loadWorkspace()}catch{console.warn('Showing cached catalogue. Checkout will recheck availability.')}
+ try{await loadWorkspace()}catch{document.body.classList.remove('awaiting');document.body.textContent='Store temporarily unavailable. ';const retry=document.createElement('button');retry.textContent='Try again';retry.onclick=()=>location.reload();document.body.append(retry);return}
  const chooser=document.querySelector('#countries')
  const options=chooser.querySelector('.choices')
  let current='',remembered='',detected='pending',onGeo=()=>{}
@@ -65,6 +65,7 @@ async function launchBaytak(run){
  document.querySelector('#tagline').textContent=r.code==='GB'?'Delivery across the UK':'Delivery within the USA'
  document.querySelector('#helpLink').textContent=r.code==='GB'?'Help centre':'Help center'
  const filtered=products.filter(p=>Object.hasOwn(r.prices,p.id)).map(p=>({...p,price:r.prices[p.id]}))
+ if(!filtered.length){document.querySelector('main').innerHTML='<section class="wrap block"><h1>Coming soon</h1><p>This store has no published items yet.</p></section>';return}
  onGeo=run(filtered,r,open,detected)
  onGeo(detected)
  }

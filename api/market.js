@@ -5,6 +5,7 @@ const zipUS = /^(?!00000)\d{5}(?:-\d{4})?$/
 const zipGB = /^(?!JE|GY|IM)(?:GIR ?0AA|[A-PR-UWYZ][A-HK-Y]?\d[\dA-Z]? ?\d[ABD-HJLNP-UW-Z]{2})$/
 module.exports = async function handler(req,res){
  if(req.method!=='POST')return validate(req,res)
+ if(!require('./_lib/public-mode')(process.env.PAY_MODE))return res.status(503).json({error:'Store unavailable.'})
  try{
   const snap=await require('./_lib/panel').snapshot(require('./_lib/store').db(),process.env.PAY_MODE,true)
   return validate({...req,pricing:snap},res)
