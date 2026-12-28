@@ -14,3 +14,6 @@ button.upload-photo{background:#1655e8;color:white}
 #editor input[readonly]{background:#f1f4fa}
 #editor button:disabled{opacity:.55}
 
+
+#grid button.delete-media{color:#b42318;border-color:#f1b9b5;background:#fff}
+#grid button.delete-media:hover,#grid button.delete-media:focus-visible{color:white;background:#b42318;border-color:#b42318}

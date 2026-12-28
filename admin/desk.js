@@ -154,6 +154,16 @@
     try{await navigator.clipboard.writeText(d.image);btn.textContent='Copied'}catch{prompt('Copy image path',d.image)}
    })
    if(rights.edit)button(cells[2],'Edit',()=>editor(r))
+   if(view==='media'&&rights.remove){
+    const del=button(cells[2],'Delete',async()=>{
+     const upload=d.image==='api/image?id='+r.id
+     const detail=upload?'The uploaded file will also be deleted.':'Only the library link will be removed. The original file stays in place.'
+     if(!confirm('Permanently delete “'+d.name+'”?\n\n'+detail+' This cannot be undone.'))return
+     await load('media','workspace',{op:'deleteMedia',section:'media',key:r.id,revision:r.revision,confirmed:true})
+    })
+    del.className='delete-media'
+    del.setAttribute('aria-label','Delete '+d.name)
+   }
    if(rights.remove&&!(view==='categories'&&r.id.startsWith('cat-')))button(cells[2],'Archive',()=>change('remove',r))
   }
   if(!data.length)note('No records yet.')
@@ -255,7 +265,7 @@
    else if(['analytics','archive'].includes(tab))data=await panel(tab)
    else if(['orders','events','inventory','accounting'].includes(tab))data=await api(tab==='accounting'?'summary':tab,{offset,id:filter})
    view=tab;$('#login').hidden=true;$('#app').hidden=false;$('#exit').hidden=false
-   render(data);$('#msg').textContent=saved?.state?'Refund status: '+saved.state:''
+   render(data);$('#msg').textContent=saved?.deleted?'Media deleted.':saved?.state?'Refund status: '+saved.state:''
    $('nav').classList.remove('expanded')
   }catch(e){$('#msg').textContent=e.message}
   finally{loading=false}

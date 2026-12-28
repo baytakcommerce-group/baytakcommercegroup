@@ -128,7 +128,8 @@ async function run(q,b,user,mode){
   if(section==='products')return rows.map(r=>({...r,data:{...r.data,listing:listing(r.data)}}))
   return rows
  }
- check(['save','remove','restore'].includes(op),'Invalid action.')
+ const deleting=section==='media'&&op==='deleteMedia'&&b.confirmed===true
+ check(deleting||['save','remove','restore'].includes(op),'Invalid action.')
  await q.query('SELECT pg_advisory_xact_lock(719824)')
  const rows=await rowsFor(q,mode,[...new Set([section,'products','categories'])])
  const d=op==='save'?validate(section,b.data):null
@@ -141,6 +142,33 @@ async function run(q,b,user,mode){
  const old=merged(section,rows).find(r=>r.id===id)
  if((old?old.revision:-1)!==b.revision||!!old?.archived!==(op==='restore'))fail(409,'Record changed. Refresh and retry.')
  check(old||op==='save','Record missing.')
+ if(deleting){
+  // The same transaction lock also guards product edits, restores and uploads.
+  const path=old.data.image
+  const upload=/^[a-f0-9]{64}$/.test(id)&&path==='api/image?id='+id
+  if(upload){
+   function matches(src){
+    if(src===path)return true
+    if(typeof src!=='string'||!src.startsWith('https://'))return false
+    try{
+     const url=new URL(src)
+     return url.pathname==='/api/image'&&url.searchParams.get('id')===id
+    }catch{return false}
+   }
+   for(const type of ['products','categories','media']){
+    for(const ref of merged(type,rows)){
+     if(type==='media'&&ref.id===id)continue
+     if(![ref.data.image,...skus(ref.data.gallery||'')].some(matches))continue
+     const where=type==='products'?'product '+ref.id:type==='categories'?'category '+ref.data.name:'media link '+ref.data.name
+     fail(409,'Photo used by '+where+'. '+(ref.archived?'Restore that record first, then remove the photo.':'Remove or replace it there first.'))
+    }
+   }
+   await q.query("DELETE FROM bt_panel WHERE mode=$1 AND section='image-blob' AND id=$2",[mode,id])
+  }
+  await q.query("DELETE FROM bt_panel WHERE mode=$1 AND section='media' AND id=$2",[mode,id])
+  await q.query("INSERT INTO bt_changes(mode,section,id,operation,actor) VALUES($1,'media',$2,'delete',$3)",[mode,id,name])
+  return {deleted:true}
+ }
  const data=d||old.data
  if(section==='media'&&old?.data.image.startsWith('api/image?')&&data.image!==old.data.image)fail(422,'Uploaded files keep their original path.')
  if(op==='save'){

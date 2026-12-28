@@ -53,3 +53,36 @@ test('Large PNG is resized for product pages',async()=>{
  assert.equal((await sharp(Buffer.from(item.bytes,'base64')).metadata()).width,1600)
 })
 
+
+test('Permanent delete checks confirmation, owner, revision and linked records',async()=>{
+ const {id,image}=(await request(photo)).data.data
+ const ref=(await run({op:'list',section:'media'})).find(r=>r.id===id)
+ const del={action:'workspace',op:'deleteMedia',section:'media',key:id,revision:ref.revision,confirmed:true}
+ assert.equal((await request(del,'bad')).code,401)
+ assert.equal((await request({...del,confirmed:false})).code,422)
+ assert.equal((await request({...del,revision:0})).code,409)
+ assert.equal((await request({...del,section:'products'})).code,422)
+ assert.equal((await request(del)).code,409)
+ const item=(await run({section:'products',op:'list'})).find(r=>r.id==='B100')
+ const edit={section:'products',op:'save',key:item.id,revision:item.revision,data:{...item.data,image:'mark.svg'}}
+ await run(edit)
+ assert.equal((await request(del)).code,409)
+ await run({...edit,revision:item.revision+1,data:{...edit.data,gallery:''}})
+ await run({section:'categories',op:'save',key:'qa-photo',revision:-1,data:{name:'Photo QA',image}})
+ await run({section:'categories',op:'remove',key:'qa-photo',revision:1})
+ assert.match((await request(del)).data.error,/Restore/)
+ await run({section:'categories',op:'restore',key:'qa-photo',revision:2})
+ await run({section:'categories',op:'save',key:'qa-photo',revision:3,data:{name:'Photo QA',image:''}})
+ assert.equal((await request(null,null,id)).code,200)
+ assert.equal((await request(del)).data.data.deleted,true)
+ assert.equal((await request(null,null,id)).code,404)
+ assert.equal((await run({section:'media',op:'list'})).length,0)
+ assert.equal((await request(del)).code,409)
+ assert.equal((await db.query("select count(*)::int n from bt_changes where operation='delete'")).rows[0].n,1)
+})
+test('Deleting a link leaves the linked file intact',async()=>{
+ const {id,image}=(await request(photo)).data.data
+ await run({section:'media',op:'save',key:'alias',revision:-1,data:{name:'Alias',image}})
+ await run({section:'media',op:'deleteMedia',key:'alias',revision:1,confirmed:true})
+ assert.equal((await request(null,null,id)).code,200)
+})

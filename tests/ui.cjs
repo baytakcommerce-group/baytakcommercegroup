@@ -78,6 +78,14 @@ async function test(file,hash=''){
   d.querySelector('.media-picker div button').click()
   d.querySelector('dialog form').dispatchEvent(new w.Event('submit',{cancelable:true}))
   await until(()=>ready()&&d.querySelector('tbody').textContent.includes('QA headphones'))
+  buttons().find(b=>b.textContent==='Media Library').click();await until(ready)
+  const del=d.querySelector('.delete-media')
+  assert.equal(del.textContent,'Delete')
+  const before=calls
+  w.confirm=()=>false;del.click();assert.equal(calls,before)
+  w.confirm=()=>true;del.click();await until(ready)
+  assert.match(d.querySelector('#msg').textContent,/product B100/)
+  assert.ok(d.querySelector('.delete-media'))
  }else if(file==='index.html'){
   await until(()=>d.querySelector('main').textContent.includes('QA headphones'))
   assert.ok(d.querySelector('main img[src*="api/image"]'))
