@@ -33,6 +33,7 @@ async function test(file,hash=''){
   const ready=()=>d.querySelector('#msg').textContent!=='Working…'
   await until(ready)
   assert.match(d.body.textContent,/245 units/)
+  assert.doesNotMatch(d.body.textContent,/\b(test|preview|sandbox)\b/i)
   const buttons=()=>[...d.querySelectorAll('nav button')]
   const labels=buttons().map(b=>b.textContent)
   assert.equal(labels.length,30);assert.equal(labels.some(b=>b.includes('Staff')),false)
@@ -100,7 +101,11 @@ async function test(file,hash=''){
  }else if(file==='index.html'){
   await until(()=>d.querySelector('main').textContent.includes('QA headphones'))
   assert.ok(d.querySelector('main img[src*="api/image"]'))
- }else await until(()=>d.body.textContent.includes('Test payment confirmed'))
+ }else {
+  await until(()=>d.body.textContent.includes('Checkout complete'))
+  assert.match(d.body.textContent,/No money was taken/)
+  assert.doesNotMatch(d.body.textContent,/\b(test|preview)\b/i)
+ }
  console.log(file,'passed',calls)
  }finally{w.close()}
 }

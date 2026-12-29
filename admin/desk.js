@@ -17,7 +17,7 @@
   if(r.status===401&&action!=='login'&&action!=='logout'){location.reload();throw Error('Session expired.')}
   if(!r.ok)throw Error(j.error||'Action failed.')
   user=j.user;sessionMode=j.mode
-  if(action==='login')$('#who').textContent=j.mode.toUpperCase()+' · Owner'
+  if(action==='login')$('#who').textContent='Owner'
   clearTimeout(idle);idle=setTimeout(signOut,900000)
   return j.data
  }
@@ -66,7 +66,7 @@
  function overview(){
   const intro=add(grid(),'section');intro.className='owner-summary'
   add(intro,'h2',stats.profile?'Welcome, '+stats.profile:'Store overview')
-  add(intro,'p',stats.drafts+' drafts · '+(sessionMode==='test'?'Sandbox orders and stock':'Production records'))
+  add(intro,'p',stats.drafts+' drafts · '+(sessionMode==='test'?'No real payments or shipments':'Live orders and stock'))
   button(intro,'Review store checks',()=>load('ai'))
   const board=add(grid(),'div');board.className='board'
   for(const s of stats.checks.map(c=>stats.stock.find(s=>s.market===c.market)||{market:c.market,items:0,empty:0,units:0})){

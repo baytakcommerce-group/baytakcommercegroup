@@ -102,7 +102,7 @@ function status(id){
     const r=BaytakMarkets[info.market]
     const total=$('#receipt-total')
     total.hidden=false
-    total.textContent=(info.mode==='test'?'TEST · ':'')+format(r,info.cents)+' '+info.currency+' · '+names[info.method]
+    total.textContent=format(r,info.cents)+' '+info.currency+' · '+names[info.method]
     if(info.status==='paid'){
      if(info.refunded>0)return finish('notice',info.refunded===info.cents?'Payment refunded':'Partial refund',format(r,info.refunded)+' refunded.')
      if(info.stage==='review')return finish('notice','Payment received','We are reviewing availability. Please contact Baytak before paying again.')
@@ -115,8 +115,8 @@ function status(id){
        sessionStorage.removeItem(key)
       }catch{}
      }
-     return finish('paid',info.mode==='test'?'Test payment confirmed':'Payment confirmed',
-      info.mode==='test'?'Your test payment was successful. No money was taken.':'Thank you for your order. Keep your reference for your records.')
+     return finish('paid',info.mode==='test'?'Checkout complete':'Payment confirmed',
+      info.mode==='test'?'No money was taken. Nothing will be shipped.':'Thank you for your order. Keep your reference for your records.')
     }
    if(info.status==='expired'){
     try{if(draft?.id===id)sessionStorage.removeItem(key)}catch{}
@@ -154,7 +154,7 @@ async function checkout(){
  const choices=['card','paypal','stripe'].map(k=>'<label class="method"><input type="radio" name="method" value="'+k+'" '+(methods[k]?'':'disabled ')+(k===(draft.method||active[0])?'checked':'')+'><span class="logo '+k+'" aria-hidden="true">'+logos[k]+'</span><span><strong>'+names[k]+'</strong><small>'+details[k]+'</small>'+(!methods[k]?'<em>Currently unavailable</em>':'')+'</span></label>').join('')
  page.innerHTML=`<div class="step"><a href="./#cart">Cart</a><i></i><a href="./${back}">Delivery</a><i></i><b>Payment</b></div>
  <h1>Review and pay</h1>
- ${online&&options.mode==='test'?'<div class="test">Test checkout · Use test credentials only. No real payment or shipment.</div>':''}
+ ${online&&options.mode==='test'?'<div class="test">Use sample details only. No money will be taken and nothing will be shipped.</div>':''}
  <div class="layout"><div>
  <section class="box"><div class="flex"><h2>Deliver to</h2><a href="./${back}">Edit</a></div>
  <p><strong>${esc(d.name)}</strong> · ${esc(d.email)}<br>${[d.address,d.unit,d.city,d.state,d.zip,r.name].filter(Boolean).map(esc).join(', ')}</p></section>
