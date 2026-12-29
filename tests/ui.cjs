@@ -100,6 +100,28 @@ async function test(file,hash=''){
   w.confirm=()=>true;del.click();await until(ready)
   assert.match(d.querySelector('#msg').textContent,/product B100/)
   assert.ok(d.querySelector('.delete-media'))
+  buttons().find(b=>b.textContent==='Store Settings').click();await until(ready)
+  let form
+  for(const market of ['GB','US']){
+   d.querySelector('#controls .active').click()
+   form=d.querySelector('#editor form')
+   const draft=[...form.querySelectorAll('button')].find(b=>b.textContent==='Fill warehouse draft')
+   form.elements.market.value=market;draft.click()
+   assert.equal(form.elements.shipping.value,market==='US'?'4.99':'3.99')
+   assert.ok(form.elements.feedback.checked&&!form.elements.enabled.checked&&form.elements.market.disabled)
+   if(market==='GB')d.querySelector('#editor').close()
+  }
+  form.elements.shipping.value='0';form.elements.freeAt.value=''
+  form.elements.enabled.checked=true
+  form.dispatchEvent(new w.Event('submit',{cancelable:true}))
+  await until(()=>!d.querySelector('#editor').open&&ready())
+  await db.transaction(q=>require('../api/inbox').submit(q,'test',{market:'US',inbox:'reviews',sku:'B100',name:'Reader',rating:'4',message:'Great sound',consent:true}))
+  buttons().find(b=>b.textContent==='Reviews').click();await until(ready)
+  assert.match(d.querySelector('tbody').textContent,/QA headphones.*B100.*Pending/s)
+  for(const status of ['Published','Pending','Published']){
+   d.querySelector('tbody button').click();await until(ready)
+   assert.ok(d.querySelector('tbody').textContent.includes(status))
+  }
  }else if(hash==='#checkout/B112/1'){
   await until(()=>d.querySelector('#delivery'))
   const f=d.querySelector('#delivery')
@@ -117,6 +139,18 @@ async function test(file,hash=''){
  }else if(file==='index.html'){
   await until(()=>d.querySelector('main').textContent.includes('QA headphones'))
   assert.ok(d.querySelector('main img[src*="api/image"]'))
+  assert.match(d.querySelector('.bt-jump').textContent,/4.0 .*1 review/)
+  assert.equal(d.querySelectorAll('.bt-review').length,1)
+  const form=d.querySelector('form[data-inbox=reviews]')
+  assert.equal(form.querySelectorAll('[name=rating]').length,5)
+  form.querySelector('[value="3"]').click()
+  form.elements.namedItem('name').value='Alex'
+  form.elements.message.value='Good fit'
+  form.elements.consent.checked=true
+  form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}))
+  await until(()=>form.textContent.includes('awaiting approval'))
+  const snap=await require('../api/_lib/panel').snapshot(db,'test')
+  assert.deepEqual(snap.content.filter(r=>r.section==='reviews').map(r=>r.message),['Great sound'])
  }else {
   if(!hash){
    await until(()=>d.querySelector('#fees')?.textContent.includes('Shipping'))

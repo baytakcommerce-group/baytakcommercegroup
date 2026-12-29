@@ -151,6 +151,10 @@ async function run(q,b,user,mode){
  if(!permit(role,section,op==='list'?'GET':op==='save'?'POST':'DELETE'))fail(403,'Permission denied.')
  if(op==='list'){
   const rows=merged(section,await rowsFor(q,mode,[section])).filter(r=>!r.archived&&(section!=='profile'||r.id===name))
+  if(section==='reviews'){
+   const names=new Map(merged('products',await rowsFor(q,mode,['products'])).map(p=>[p.id,p.data.name]))
+   return rows.map(r=>({...r,productName:names.get(r.data.sku)||'Unavailable product'}))
+  }
   if(section==='products')return rows.map(r=>({...r,data:{...r.data,visible:visible(r,mode),listing:listing(r.data)}}))
   return rows
  }
@@ -201,6 +205,10 @@ async function run(q,b,user,mode){
   return {deleted:true}
  }
  const data=d||old.data
+ if(section==='reviews'&&op==='save'){
+  check(old&&['name','message','rating','sku'].every(k=>old.data[k]===data[k]),'Only moderation status can change.')
+  if(old.data.market)data.market=old.data.market
+ }
  if(section==='media'&&old?.data.image.startsWith('api/image?')&&data.image!==old.data.image)fail(422,'Uploaded files keep their original path.')
  if(op==='save'){
   const ids=[data.image,data.banner,...skus(data.gallery||'')].filter(s=>s?.startsWith('api/image?id=')).map(s=>s.split('=')[1])

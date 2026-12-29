@@ -8,7 +8,7 @@ async function submit(q,mode,b){
  if(!snap.design[market]?.[switches[section]])store.fail(403,'Form disabled.')
  if(['reviews','waitlist'].includes(section)&&(!snap.prices[market]||typeof b.sku!=='string'||!Object.hasOwn(snap.prices[market],b.sku)))store.fail(422,'Check item.')
  const data=panel.validate(section,{email:b.email,name:b.name,message:b.message,sku:b.sku,rating:b.rating,status:'Open',consent:true,published:false,notes:market})
- if(section!=='reviews')data.market=market
+ data.market=market
  const key=store.hash(JSON.stringify([mode,market,section,data.email?.toLowerCase(),data.sku,section==='reviews'?data.name:null,data.message]))
  await q.query("INSERT INTO bt_panel(mode,section,id,data,editor) VALUES($1,$2,$3,$4,'storefront') ON CONFLICT DO NOTHING",[mode,section,key,JSON.stringify(data)])
 }

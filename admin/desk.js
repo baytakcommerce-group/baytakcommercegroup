@@ -115,6 +115,20 @@
    if(k==='image'&&view==='media'&&data.image?.startsWith('api/image?'))el.readOnly=true
    if(k==='image'&&view!=='media'||k==='gallery'||k==='banner')photos.field(form,el,k==='gallery')
   }
+  if(view==='settings'&&!record){
+   button(form,'Fill warehouse draft',()=>{
+    const uk=inputs.market.value==='GB'
+    if(!confirm('Replace draft fields for '+(uk?'UK':'USA')+'? Check shipping and returns before enabling.'))return
+    const fields={announcement:'Free standard delivery on orders of '+(uk?'£40':'$50')+' or more',headline:'Everyday finds for home and life',subtitle:'Explore practical electronics, home essentials and accessories from Baytak.',accent:'#1554F5',shipping:uk?'3.99':'4.99',freeAt:uk?'40':'50',
+     delivery:'We aim to dispatch from our warehouse within 1-2 business days. Standard delivery usually takes '+(uk?'2-4':'3-7')+' business days after dispatch. Free delivery is based on the subtotal after discounts.',
+     returns:'Contact us with your order reference within 30 days of delivery to request a return. We will send instructions. For damaged, faulty or incorrect items, we cover return shipping. For changes of mind, you pay return postage. Your statutory rights are unaffected.'}
+    for(const [k,v] of Object.entries(fields))inputs[k].value=v
+    for(const k of ['feedback','inquiries','restock'])inputs[k].checked=true
+    inputs.enabled.checked=false
+    inputs.market.disabled=true
+   })
+   add(form,'small','Draft only. Check fees, delivery times, returns and tax before enabling. Choose the market first.')
+  }
   if(view==='products')field('id')
   workspaceFields[view].split(' ').forEach(field)
   if(view==='products'){
@@ -151,7 +165,30 @@
   if(!confirm((op==='remove'?'Archive ':'Restore ')+r.id+'?'))return
   await load(view,'workspace',{op,section:r.section||view,key:r.id,revision:r.revision})
  }
+ function reviewQueue(data,bar,rights){
+  const search=add(bar,'input');search.placeholder='Product, SKU or reviewer'
+  const filter=add(bar,'select');filter.setAttribute('aria-label','Moderation status')
+  for(const s of ['All reviews','Pending','Published'])add(filter,'option',s)
+  note('Approve a review to show it on the product page. Hide removes it from the average. Archive dismisses it.')
+  const t=rows(['Product / SKU','Customer review','Status','Actions'])
+  function render(){
+   t.replaceChildren()
+   for(const r of [...data].sort((a,b)=>Number(a.data.published)-Number(b.data.published))){
+    const d=r.data,status=d.published?'Published':'Pending'
+    if(filter.selectedIndex&&filter.value!==status)continue
+    if(![r.productName,d.sku,d.name,d.message].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))continue
+    const cells=row(t,[r.productName+'\n'+d.sku+' - '+(d.market==='GB'?'UK':d.market||'-'),'',status,''])
+    add(cells[1],'strong','★'.repeat(+d.rating)+'☆'.repeat(5-d.rating)+'  '+d.name)
+    add(cells[1],'p',d.message)
+    if(rights.edit)button(cells[3],d.published?'Hide':'Approve',()=>load('reviews','workspace',{op:'save',section:'reviews',key:r.id,revision:r.revision,data:{...d,published:!d.published}})).className=d.published?'':'active'
+    if(rights.remove)button(cells[3],'Archive',()=>change('remove',r))
+   }
+   if(!t.rows.length)row(t,['No matching reviews','','',''])
+  }
+  filter.onchange=search.oninput=render;render()
+ }
  function records(data,bar){
+  if(view==='reviews')return reviewQueue(data,bar,stats.rights.reviews)
   const rights=stats.rights[view]
   if(help[view])note(help[view])
   if(rights.edit&&!(view==='profile'&&data.length))button(bar,view==='media'?'+ Add link':'+ New',()=>editor()).className='active'

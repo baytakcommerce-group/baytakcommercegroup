@@ -103,8 +103,30 @@ document.addEventListener('error',e=>{if(e.target.tagName==='IMG'&&!e.target.src
 const link=(href,label,cls='more')=>`<a class="${cls}" href="#${href}">${label}${icon('arrow')}</a>`
 const head=(title,to='shop',label='View all')=>`<div class="row heading"><h2>${title}</h2>${link(to,label)}</div>`
 const saveBtn=p=>`<button class="heart" data-save="${p.id}" aria-label="Save ${esc(p.name)}">${icon('heart')}</button>`
+const ratings=new Map()
+for(const review of published){
+ if(review.section!=='reviews'||!review.published||!/^[1-5]$/.test(review.rating))continue
+ if(!ratings.has(review.sku))ratings.set(review.sku,[])
+ ratings.get(review.sku).push(review)
+}
+function stars(n){
+ const count=Math.round(n)
+ return '<span class="bt-stars" aria-hidden="true">'+'★'.repeat(count)+'☆'.repeat(5-count)+'</span>'
+}
+function score(id){
+ const list=ratings.get(id)||[]
+ if(!list.length)return design.feedback?'<span class="bt-score">'+stars(0)+' No reviews yet</span>':''
+ const avg=list.reduce((sum,x)=>sum+Number(x.rating),0)/list.length
+ return '<span class="bt-score">'+stars(avg)+' '+avg.toFixed(1)+' / 5 ('+list.length+' review'+(list.length===1?'':'s')+')</span>'
+}
+function customerReviews(id){
+ const list=ratings.get(id)||[]
+ if(!list.length&&!design.feedback)return ''
+ return '<section class="bt-reviews" id="customer-reviews"><h2>Customer reviews</h2>'+score(id)+inboxForm('reviews',id)+
+ list.map(x=>'<div class="bt-review"><strong>'+esc(x.name)+'</strong> '+stars(+x.rating)+' '+x.rating+'/5<p>'+esc(x.message)+'</p></div>').join('')+'</section>'
+}
 function cards(list){return '<div class="grid">'+list.map(p=>`<article>
-<a href="#item/${p.id}"><div class="pic">${photo(p.image,p.name)}</div><small>${esc(p.category)}</small><h3>${esc(p.name)}</h3></a>
+<a href="#item/${p.id}"><div class="pic">${photo(p.image,p.name)}</div><small>${esc(p.category)}</small><h3>${esc(p.name)}</h3>${score(p.id)}</a>
 ${saveBtn(p)}<div class="row"><b>${price(p.price)}</b></div>${actions(p)}</article>`).join('')+'</div>'}
 const featured=products.filter(p=>p.featured)
 const picks=featured.length?featured:[0,1,2,4,7,10,11,12].map(galleryPick).filter(Boolean)
@@ -185,7 +207,7 @@ function inboxForm(section,sku=''){
  if(!design[flag])return ''
  return '<details class="customer-form"><summary>'+title+'</summary><form data-inbox="'+section+'" data-sku="'+esc(sku)+'">'+
  (section==='newsletter'?'':'<label>Display name<input name="name" maxlength="80" required></label>')+
- (section==='reviews'?'<label>Rating<select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>':'<label>Email<input type="email" name="email" required maxlength="254"></label>')+
+ (section==='reviews'?'<fieldset class="bt-rate"><legend>Your rating</legend>'+[1,2,3,4,5].map(n=>'<label><input type="radio" name="rating" value="'+n+'" required aria-label="'+n+' out of 5 stars"><span aria-hidden="true">★</span></label>').join('')+'</fieldset>':'<label>Email<input type="email" name="email" required maxlength="254"></label>')+
  (['contact','reviews'].includes(section)?'<label>Message<textarea name="message" maxlength="1500" required></textarea></label>':'')+
  '<label><input name="consent" type="checkbox" required> '+({newsletter:'Email me store updates.',contact:'Use my details to reply.',waitlist:'Email me when this product returns.',reviews:'Publish my display name and review after moderation.'})[section]+'</label><button type="submit" class="btn">Submit</button><p role="status"></p></form></details>'
 }
@@ -203,7 +225,7 @@ document.addEventListener('submit',async event=>{
   const body={...Object.fromEntries(new FormData(f)),...f.dataset,market:code,consent:f.elements.consent.checked}
   const response=await fetch('/api/inbox',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
   if(!response.ok)throw Error()
-  f.reset();msg.textContent='Thank you. Your submission was received.'
+  f.reset();msg.textContent=body.inbox==='reviews'?'Thank you. Your review is awaiting approval.':'Thank you. Your submission was received.'
  }catch{msg.textContent='Please check your details and try again later.'}
  finally{btn.disabled=false}
 })
@@ -224,6 +246,7 @@ function detail(p){
  <span id="position"></span></div>
  <div class="thumbs">${images.length>1?images.map((src,i)=>`<button aria-label="Show photo ${i+1}" data-thumb="${i}">${photo(src)}</button>`).join(''):''}</div>
  </div><div class="info"><div class="kicker">${esc(p.category)}</div><h1>${esc(p.name)}</h1>
+ ${score(p.id)?'<button type="button" class="bt-jump">'+score(p.id)+'</button>':''}
  <h3>${price(p.price)} <small>${region.currency}</small></h3><p>${esc(p.description)}</p>
  <div class="buy"><label for="qty">Quantity</label><button data-less aria-label="Decrease quantity">−</button><input type="number" min="1" max="999" required value="1" id="qty"><button data-more aria-label="Increase quantity">+</button>${saveBtn(p)}</div>
  ${actions(p)}
@@ -232,7 +255,9 @@ function detail(p){
  <details open><summary>Product details</summary><div class="row spec">Item number <b>${esc(p.id)}</b></div>
  ${Object.entries(p.specs||{}).map(([k,v])=>`<div class="row spec">${esc(k)}<b>${esc(v)}</b></div>`).join('')}</details>
  <details><summary>Shipping & returns</summary><p>${esc([design.delivery,design.returns].filter(Boolean).join(' ')||'We’ll confirm delivery timing and return terms for your address before you pay.')} For help with an existing order, <a class="blue" href="#contact">contact Baytak</a>.</p></details>
- </div></section>${head('You may also like')}${cards([...products.filter(x=>x.category===p.category),...picks.filter(x=>x.category!==p.category)].filter(x=>x!==p).slice(0,4))}</div>`
+ </div></section>${customerReviews(p.id)}${head('You may also like')}${cards([...products.filter(x=>x.category===p.category),...picks.filter(x=>x.category!==p.category)].filter(x=>x!==p).slice(0,4))}</div>`
+ const jump=$('.bt-jump')
+ if(jump)jump.onclick=()=>$('#customer-reviews').scrollIntoView({block:'center'})
  let current=0
  function show(i){
    current=(i+images.length)%images.length
@@ -360,10 +385,6 @@ function route(){
  else if(key==='picks')listing('Baytak top picks',picks)
  else if(key==='weekend')listing('The weekend edit',weekends)
  else if(!$('#departments')||!(key==='departments'||/^dept-\d+$/.test(key)))home()
- if(key==='item'&&find(arg))main.insertAdjacentHTML('beforeend',inboxForm('reviews',arg))
- if(key==='item'&&find(arg))for(const review of published.filter(x=>x.section==='reviews'&&x.sku===arg)){
-  const p=document.createElement('p');p.className='wrap block';p.textContent=review.name+' · '+review.rating+'/5 — '+review.message;main.append(p)
- }
  helpDesk.refresh()
  document.title=(main.querySelector('h1')?.textContent.replace(/\n/g,' ')||'Shop')+' | Baytak Commerce Group'
  sync()
