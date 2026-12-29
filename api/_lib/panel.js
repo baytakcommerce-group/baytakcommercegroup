@@ -112,6 +112,11 @@ async function run(q,b,user,mode){
  if(user.role!=='owner')fail(403,'Owner only.')
  const {section,op}=b,{role,name}=user
  check(['live','test'].includes(mode),'Mode missing.')
+ if(op==='reviewPhoto'){
+  const result=await q.query("SELECT data->>'bytes' AS bytes FROM bt_panel WHERE mode=$1 AND section='review-photo' AND id=$2",[mode,b.key])
+  if(!result.rows.length)fail(404,'Photo unavailable.')
+  return result.rows[0]
+ }
  if(op==='overview'){
   const rights=Object.fromEntries(Object.keys(fields).filter(s=>permit(role,s,'GET')).map(s=>[s,{edit:permit(role,s,'POST'),remove:permit(role,s,'DELETE')}]))
   const totals=(await q.query(`SELECT currency,market,count(*) orders,count(*) FILTER(WHERE status='paid') paid,
@@ -208,6 +213,7 @@ async function run(q,b,user,mode){
  if(section==='reviews'&&op==='save'){
   check(old&&['name','message','rating','sku'].every(k=>old.data[k]===data[k]),'Only moderation status can change.')
   if(old.data.market)data.market=old.data.market
+  if(old.data.hasPhoto)data.hasPhoto=true
  }
  if(section==='media'&&old?.data.image.startsWith('api/image?')&&data.image!==old.data.image)fail(422,'Uploaded files keep their original path.')
  if(op==='save'){

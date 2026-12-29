@@ -104,26 +104,63 @@ const link=(href,label,cls='more')=>`<a class="${cls}" href="#${href}">${label}$
 const head=(title,to='shop',label='View all')=>`<div class="row heading"><h2>${title}</h2>${link(to,label)}</div>`
 const saveBtn=p=>`<button class="heart" data-save="${p.id}" aria-label="Save ${esc(p.name)}">${icon('heart')}</button>`
 const ratings=new Map()
-for(const review of published){
- if(review.section!=='reviews'||!review.published||!/^[1-5]$/.test(review.rating))continue
- if(!ratings.has(review.sku))ratings.set(review.sku,[])
- ratings.get(review.sku).push(review)
+function indexReviews(records){
+ ratings.clear()
+ for(const review of records){
+  if(review.section!=='reviews'||!review.published||!/^[1-5]$/.test(review.rating))continue
+  if(!ratings.has(review.sku))ratings.set(review.sku,[])
+  ratings.get(review.sku).push(review)
+ }
 }
+indexReviews(published)
+let reviewVersion='',checkingReviews=false
+async function refreshReviews(){
+ if(checkingReviews||document.visibilityState==='hidden'||!main.querySelector('[data-score]'))return
+ checkingReviews=true
+ try{
+  const res=await fetch('/api/catalog?reviews=1&version='+reviewVersion,{cache:'no-store',signal:AbortSignal.timeout(10000)})
+  if(!res.ok)return
+  const data=await res.json()
+  if(!Array.isArray(data.reviews))return
+  indexReviews(data.reviews)
+  for(const node of main.querySelectorAll('[data-score]'))node.innerHTML=scoreText(node.dataset.score)
+  const list=$('#bt-review-list')
+  if(list)list.innerHTML=reviewRows(list.dataset.sku)
+  reviewVersion=data.version
+ }catch{/* Keep the last published ratings during a connection failure. */}
+ finally{checkingReviews=false}
+}
+setInterval(refreshReviews,20000)
+document.addEventListener('visibilitychange',refreshReviews)
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshReviews()})
+main.addEventListener('click',e=>{
+ const button=e.target.closest('[data-review-photo]')
+ if(button)panel('Customer photo',photo(button.dataset.reviewPhoto,'Customer product photo'),'zoom')
+})
 function stars(n){
- const count=Math.round(n)
- return '<span class="bt-stars" aria-hidden="true">'+'★'.repeat(count)+'☆'.repeat(5-count)+'</span>'
+ const units=Math.round(n*2),count=Math.floor(units/2)
+ const half=units%2?'<span class="bt-half">★</span>':''
+ return '<span class="bt-stars" aria-hidden="true">'+'★'.repeat(count)+half+'☆'.repeat(5-Math.ceil(units/2))+'</span>'
 }
 function score(id){
+ return '<span data-score="'+esc(id)+'">'+scoreText(id)+'</span>'
+}
+function scoreText(id){
  const list=ratings.get(id)||[]
- if(!list.length)return design.feedback?'<span class="bt-score">'+stars(0)+' No reviews yet</span>':''
+ if(!list.length)return '<span class="bt-score">'+stars(0)+' No reviews yet</span>'
  const avg=list.reduce((sum,x)=>sum+Number(x.rating),0)/list.length
  return '<span class="bt-score">'+stars(avg)+' '+avg.toFixed(1)+' / 5 ('+list.length+' review'+(list.length===1?'':'s')+')</span>'
 }
 function customerReviews(id){
- const list=ratings.get(id)||[]
- if(!list.length&&!design.feedback)return ''
  return '<section class="bt-reviews" id="customer-reviews"><h2>Customer reviews</h2>'+score(id)+inboxForm('reviews',id)+
- list.map(x=>'<div class="bt-review"><strong>'+esc(x.name)+'</strong> '+stars(+x.rating)+' '+x.rating+'/5<p>'+esc(x.message)+'</p></div>').join('')+'</section>'
+ '<div id="bt-review-list" data-sku="'+esc(id)+'">'+reviewRows(id)+'</div></section>'
+}
+function reviewRows(id){
+ return (ratings.get(id)||[]).map(x=>{
+  const src=x.hasPhoto&&/^[a-f0-9]{64}$/.test(x.id)?'/api/image?review=1&id='+x.id:''
+  const image=src?'<button class="bt-photo" type="button" data-review-photo="'+esc(src)+'" aria-label="Enlarge customer photo">'+photo(src,'Customer photo of '+find(id).name)+'</button>':''
+  return '<div class="bt-review"><strong>'+esc(x.name)+'</strong> '+stars(+x.rating)+' '+x.rating+'/5<p>'+esc(x.message)+'</p>'+image+'</div>'
+ }).join('')
 }
 function cards(list){return '<div class="grid">'+list.map(p=>`<article>
 <a href="#item/${p.id}"><div class="pic">${photo(p.image,p.name)}</div><small>${esc(p.category)}</small><h3>${esc(p.name)}</h3>${score(p.id)}</a>
@@ -209,11 +246,40 @@ function inboxForm(section,sku=''){
  (section==='newsletter'?'':'<label>Display name<input name="name" maxlength="80" required></label>')+
  (section==='reviews'?'<fieldset class="bt-rate"><legend>Your rating</legend>'+[1,2,3,4,5].map(n=>'<label><input type="radio" name="rating" value="'+n+'" required aria-label="'+n+' out of 5 stars"><span aria-hidden="true">★</span></label>').join('')+'</fieldset>':'<label>Email<input type="email" name="email" required maxlength="254"></label>')+
  (['contact','reviews'].includes(section)?'<label>Message<textarea name="message" maxlength="1500" required></textarea></label>':'')+
- '<label><input name="consent" type="checkbox" required> '+({newsletter:'Email me store updates.',contact:'Use my details to reply.',waitlist:'Email me when this product returns.',reviews:'Publish my display name and review after moderation.'})[section]+'</label><button type="submit" class="btn">Submit</button><p role="status"></p></form></details>'
+ (section==='reviews'?'<label>Product photo (optional)<input type="file" data-attachment accept="image/jpeg,image/png,image/webp,image/avif"></label><small>One JPG, PNG, WebP or AVIF up to 10 MB. Avoid faces, addresses and shipping labels.</small><button type="button" data-clear-photo hidden>Remove photo</button>':'')+
+ '<label><input name="consent" type="checkbox" required> '+({newsletter:'Email me store updates.',contact:'Use my details to reply.',waitlist:'Email me when this product returns.',reviews:'Publish my display name, rating, review and any photo after moderation.'})[section]+'</label><button type="submit" class="btn">Submit</button><p role="status"></p></form></details>'
 }
 function soldOut(id){return '<p class="unavailable">Out of stock</p>'+inboxForm('waitlist',id)}
 const forms=inboxForm('contact')+inboxForm('newsletter')
 if(forms)document.querySelector('main').insertAdjacentHTML('afterend','<section class="wrap block">'+forms+'</section>')
+document.addEventListener('change',e=>{
+ if(e.target.matches('[data-attachment]'))e.target.form.querySelector('[data-clear-photo]').hidden=!e.target.files.length
+})
+document.addEventListener('click',e=>{
+ if(!e.target.matches('[data-clear-photo]'))return
+ e.target.form.querySelector('[data-attachment]').value=''
+ e.target.hidden=true
+})
+async function reviewPhoto(file){
+ if(!file.size||file.size>10*1024*1024||!/^image\/(jpeg|png|webp|avif)$/.test(file.type))throw Error()
+ if(file.size>2*1024*1024){
+  const image=await createImageBitmap(file)
+  try{
+   const factor=Math.min(1,1500/Math.max(image.width,image.height))
+   const canvas=document.createElement('canvas')
+   canvas.width=Math.max(1,Math.round(image.width*factor));canvas.height=Math.max(1,Math.round(image.height*factor))
+   canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+   file=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.8))
+   if(!file||file.size>2*1024*1024)throw Error()
+  }finally{image.close()}
+ }
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader()
+  reader.onload=()=>resolve(reader.result.split(',')[1])
+  reader.onerror=reject
+  reader.readAsDataURL(file)
+ })
+}
 document.addEventListener('submit',async event=>{
  const f=event.target
  if(!f.matches('form[data-inbox]'))return
@@ -223,8 +289,13 @@ document.addEventListener('submit',async event=>{
  btn.disabled=true;msg.textContent='Saving…'
  try{
   const body={...Object.fromEntries(new FormData(f)),...f.dataset,market:code,consent:f.elements.consent.checked}
+  const attachment=f.querySelector('[data-attachment]')?.files[0]
+  if(attachment){
+   try{body.photo=await reviewPhoto(attachment)}catch{msg.textContent='Choose a readable JPG, PNG, WebP or AVIF up to 10 MB.';return}
+  }
   const response=await fetch('/api/inbox',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
   if(!response.ok)throw Error()
+  if(body.photo)f.querySelector('[data-clear-photo]').hidden=true
   f.reset();msg.textContent=body.inbox==='reviews'?'Thank you. Your review is awaiting approval.':'Thank you. Your submission was received.'
  }catch{msg.textContent='Please check your details and try again later.'}
  finally{btn.disabled=false}
@@ -246,7 +317,7 @@ function detail(p){
  <span id="position"></span></div>
  <div class="thumbs">${images.length>1?images.map((src,i)=>`<button aria-label="Show photo ${i+1}" data-thumb="${i}">${photo(src)}</button>`).join(''):''}</div>
  </div><div class="info"><div class="kicker">${esc(p.category)}</div><h1>${esc(p.name)}</h1>
- ${score(p.id)?'<button type="button" class="bt-jump">'+score(p.id)+'</button>':''}
+ <button type="button" class="bt-jump">${score(p.id)}</button>
  <h3>${price(p.price)} <small>${region.currency}</small></h3><p>${esc(p.description)}</p>
  <div class="buy"><label for="qty">Quantity</label><button data-less aria-label="Decrease quantity">−</button><input type="number" min="1" max="999" required value="1" id="qty"><button data-more aria-label="Increase quantity">+</button>${saveBtn(p)}</div>
  ${actions(p)}

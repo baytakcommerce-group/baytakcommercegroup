@@ -13,6 +13,9 @@ async function test(file,hash=''){
  const {window:w}=new JSDOM(read(file),{url:url+'/'+file+hash,runScripts:'outside-only',pretendToBeVisual:true})
  try{
  const d=w.document
+ let poll
+ const interval=w.setInterval.bind(w)
+ w.setInterval=(fn,ms,...args)=>ms===20000?(poll=fn):interval(fn,ms,...args)
  let calls=0,cookie=''
  if(file==='payment.html'&&!hash)w.sessionStorage.setItem('bt-checkout',handoff)
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
@@ -146,11 +149,44 @@ async function test(file,hash=''){
   form.querySelector('[value="3"]').click()
   form.elements.namedItem('name').value='Alex'
   form.elements.message.value='Good fit'
+  const upload=form.querySelector('[data-attachment]')
+  Object.defineProperty(upload,'files',{value:[new w.File([fs.readFileSync('assets/750-0.jpg')],'item.jpg',{type:'image/jpeg'})]})
+  upload.dispatchEvent(new w.Event('change',{bubbles:true}))
+  assert.equal(form.querySelector('[data-clear-photo]').hidden,false)
   form.elements.consent.checked=true
   form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}))
   await until(()=>form.textContent.includes('awaiting approval'))
   const snap=await require('../api/_lib/panel').snapshot(db,'test')
   assert.deepEqual(snap.content.filter(r=>r.section==='reviews').map(r=>r.message),['Great sound'])
+  const run=b=>db.transaction(q=>require('../api/_lib/panel').run(q,b,{role:'owner',name:'owner'},'test'))
+  const r=(await run({op:'list',section:'reviews'})).find(x=>x.data.message==='Good fit')
+  assert.ok(r.data.hasPhoto)
+  const getPhoto=async()=>{
+   const res={setHeader(){},status(n){this.code=n;return this},end(data){this.data=data}}
+   await require('../api/image')({method:'GET',query:{id:r.id,review:'1'}},res)
+   return res
+  }
+  const bytes=(await run({op:'reviewPhoto',key:r.id})).bytes
+  assert.equal((await getPhoto()).code,404)
+  form.elements.message.value='Unsent text'
+  const moderate=(published,revision)=>run({section:'reviews',op:'save',data:{...r.data,published},key:r.id,revision})
+  await moderate(true,r.revision)
+  await poll()
+  assert.equal((await getPhoto()).data.toString('base64'),bytes)
+  assert.match(d.querySelector('.bt-jump').textContent,/3.5 .*2 reviews/)
+  assert.ok(d.querySelector('.bt-jump .bt-half'))
+  const rendered=d.querySelector('.bt-photo')
+  await poll()
+  assert.equal(d.querySelector('.bt-photo'),rendered)
+  rendered.click()
+  assert.ok(d.querySelector('#panel img[src*="review=1"]'))
+  d.querySelector('#panel').close()
+  await moderate(false,r.revision+1)
+  await poll()
+  assert.equal((await getPhoto()).code,404)
+  assert.equal(d.querySelector('.bt-photo'),null)
+  assert.match(d.querySelector('.bt-jump').textContent,/4.0 .*1 review/)
+  assert.equal(form.elements.message.value,'Unsent text')
  }else {
   if(!hash){
    await until(()=>d.querySelector('#fees')?.textContent.includes('Shipping'))

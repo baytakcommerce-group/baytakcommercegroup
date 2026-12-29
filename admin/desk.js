@@ -180,6 +180,21 @@
     const cells=row(t,[r.productName+'\n'+d.sku+' - '+(d.market==='GB'?'UK':d.market||'-'),'',status,''])
     add(cells[1],'strong','★'.repeat(+d.rating)+'☆'.repeat(5-d.rating)+'  '+d.name)
     add(cells[1],'p',d.message)
+    if(d.hasPhoto)button(cells[1],'View customer photo',async e=>{
+     const btn=e.currentTarget
+     btn.disabled=true
+     try{
+      const {bytes}=await panel('reviewPhoto',{key:r.id})
+      const img=await createImageBitmap(new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type:'image/webp'}))
+      const box=$('#editor');box.replaceChildren()
+      button(box,'Close',()=>box.close())
+      add(box,'h2',r.productName+' / '+d.sku)
+      const canvas=add(box,'canvas');canvas.width=img.width;canvas.height=img.height
+      canvas.setAttribute('aria-label','Customer photo')
+      canvas.getContext('2d').drawImage(img,0,0);img.close()
+      box.showModal()
+     }catch{btn.textContent='Photo unavailable. Retry'}finally{btn.disabled=false}
+    })
     if(rights.edit)button(cells[3],d.published?'Hide':'Approve',()=>load('reviews','workspace',{op:'save',section:'reviews',key:r.id,revision:r.revision,data:{...d,published:!d.published}})).className=d.published?'':'active'
     if(rights.remove)button(cells[3],'Archive',()=>change('remove',r))
    }
