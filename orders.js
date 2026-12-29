@@ -9,7 +9,7 @@ async function marketRequest(payload){
  const response=await fetch('/api/market',{cache:'no-store',signal:ctrl.signal,...(payload?{
  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})})
  const data=await response.json()
- if(!response.ok&&!data.error)throw Error('offline')
+ if(response.status>=500||!data||!Object.hasOwn(data,'country')||!response.ok&&!data.error)throw Error('offline')
  return data
  }finally{clearTimeout(timer)}
 }
@@ -38,7 +38,11 @@ async function launchBaytak(run){
  try{remembered=localStorage.getItem('baytak-market')}catch{}
  const allowed=code=>code==='US'||code==='GB'
  const lookup=async()=>{
-   try{detected=(await marketRequest()).country||null}catch{detected=null}
+   detected=null
+   for(let attempt=0;attempt<2;attempt++){
+    try{detected=(await marketRequest()).country||null}catch{}
+    if(detected)break
+   }
    for(const b of options.querySelectorAll('button'))b.classList.toggle('nearby',detected===b.dataset.region)
    onGeo(detected)
  }

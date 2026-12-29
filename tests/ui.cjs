@@ -8,11 +8,13 @@ Object.assign(process.env,{PAY_MODE:'test',PAY_ORIGIN:url,BAYTAK_STAFF:JSON.stri
 store.db=()=>db; store.transaction=f=>db.transaction(f)
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const until=async cond=>{for(let i=0;i<160;i++){if(cond())return;await sleep(25)}throw Error('UI timeout: '+cond)}
+let handoff
 async function test(file,hash=''){
  const {window:w}=new JSDOM(read(file),{url:url+'/'+file+hash,runScripts:'outside-only',pretendToBeVisual:true})
  try{
  const d=w.document
  let calls=0,cookie=''
+ if(file==='payment.html'&&!hash)w.sessionStorage.setItem('bt-checkout',handoff)
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
  w.HTMLDialogElement.prototype.close=function(){this.open=false}
  w.ResizeObserver=class{observe(){}};w.matchMedia=()=>({matches:false,addEventListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{}
@@ -20,7 +22,7 @@ async function test(file,hash=''){
  w.sessionStorage.setItem('bt-access-'+id,'sample')
  w.fetch=async(path,options={})=>{
   calls++
-  if(path==='/api/payment')return {ok:true,json:async()=>({market:'US',mode:'test',method:'card',currency:'USD',cents:4900,status:calls===1?'pending':'paid'})}
+  if(path==='/api/payment'&&hash)return {ok:true,json:async()=>({market:'US',mode:'test',method:'card',currency:'USD',cents:4900,status:calls===1?'pending':'paid'})}
   const u=new URL(path,url),api=require('..'+u.pathname)
   const res={code:200,setHeader(k,v){if(k==='Set-Cookie')cookie=v.split(';')[0]},status(n){this.code=n;return this},json(data){this.data=data}}
   await api({method:options.method||'GET',headers:{cookie,origin:url,'content-type':'application/json',authorization:options.headers?.Authorization,'x-vercel-ip-country':'US'},body:JSON.parse(options.body||'{}'),query:Object.fromEntries(u.searchParams)},res)
@@ -98,10 +100,35 @@ async function test(file,hash=''){
   w.confirm=()=>true;del.click();await until(ready)
   assert.match(d.querySelector('#msg').textContent,/product B100/)
   assert.ok(d.querySelector('.delete-media'))
+ }else if(hash==='#checkout/B101/1'){
+  await until(()=>d.querySelector('#delivery'))
+  const f=d.querySelector('#delivery')
+  for(const [k,v] of Object.entries({name:'John Smith',email:'john@example.org',address:'123 Test Street',city:'New York',zip:'10001',state:'NY'}))f.elements.namedItem(k).value=v
+  const fetch=w.fetch
+  w.fetch=async()=>({ok:false,status:503,json:async()=>({error:'Pricing unavailable.'})})
+  await f.onsubmit({preventDefault(){}})
+  assert.ok(f.isConnected)
+  assert.match(d.querySelector('#validation').textContent,/try again/)
+  assert.equal(w.sessionStorage.getItem('bt-checkout'),null)
+  w.fetch=fetch
+  await f.onsubmit({preventDefault(){}})
+  handoff=w.sessionStorage.getItem('bt-checkout')
+  assert.equal(JSON.parse(handoff).cents,3900)
  }else if(file==='index.html'){
   await until(()=>d.querySelector('main').textContent.includes('QA headphones'))
   assert.ok(d.querySelector('main img[src*="api/image"]'))
  }else {
+  if(!hash){
+   await until(()=>d.querySelector('#fees')?.textContent.includes('Shipping'))
+   assert.match(d.querySelector('.total').textContent,/39[.]00/)
+   const script=d.querySelector('script[src*="challenges.cloudflare.com"]')
+   assert.ok(script&&d.querySelector('#pay').disabled)
+   w.turnstile={render(slot,opts){assert.equal(opts.action,'checkout');opts.callback('simulated')}}
+   script.onload()
+   assert.equal(d.querySelector('#pay').disabled,false)
+   console.log('B101 delivery to payment and simulated widget passed')
+   return
+  }
   await until(()=>d.body.textContent.includes('Checkout complete'))
   assert.match(d.body.textContent,/No money was taken/)
   assert.doesNotMatch(d.body.textContent,/\b(test|preview)\b/i)
@@ -113,6 +140,9 @@ async function main(){
  for(const file of ['tests/setup.sql','ops/upgrade.sql','ops/test-only.sql','ops/workspace.sql'])await db.exec(fs.readFileSync(file,'utf8'))
  await test('admin/index.html')
  await test('index.html','#item/B100')
+ await test('index.html','#checkout/B101/1')
+ Object.assign(process.env,{PAY_DATABASE_URL:'offline',US_PRICING:'inclusive',STRIPE_SECRET_KEY:'sk_test_sample',STRIPE_WEBHOOK_SECRET:'mock',TURNSTILE_SITE_KEY:'sample',TURNSTILE_SECRET_KEY:'mock'})
+ await test('payment.html')
  await test('payment.html','?order='+id)
 }
 main().catch(e=>{console.error(String(e).slice(0,350),e.stack?.split('\n').slice(-4));process.exitCode=1}).finally(()=>db.close())

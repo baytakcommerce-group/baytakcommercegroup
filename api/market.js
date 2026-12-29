@@ -8,11 +8,12 @@ module.exports = async function handler(req,res){
  if(!require('./_lib/public-mode')(process.env.PAY_MODE))return res.status(503).json({error:'Store unavailable.'})
  try{
   const snap=await require('./_lib/panel').snapshot(require('./_lib/store').db(),process.env.PAY_MODE,true)
-  return validate({...req,pricing:snap},res)
+  // Node request headers are inherited accessors. Preserve the original request.
+  return validate(req,res,snap)
  }catch{return res.status(503).json({error:'Pricing unavailable.'})}
 }
 module.exports.validate=validate
-function validate(req,res){
+function validate(req,res,pricing=req.pricing){
   res.setHeader('Cache-Control','private, no-store, max-age=0')
   res.setHeader('Vercel-CDN-Cache-Control','no-store')
   const env=process.env
@@ -33,7 +34,7 @@ function validate(req,res){
   let body=req.body
   if(typeof body==='string'){try{body=JSON.parse(body)}catch{return fail(400,'format')}}
   if(!body||country!==body.market||body.destination!==country)return fail(403,'location')
-  const market={...regions[country],prices:req.pricing?.prices[country]??regions[country].prices}
+  const market={...regions[country],prices:pricing?.prices[country]??regions[country].prices}
   const postal=typeof body.postal==='string'?body.postal.trim().toUpperCase():''
   if(country==='US'?(!zipUS.test(postal)||!states.has(body.state)):!zipGB.test(postal))return fail(422,'address')
   if(!Array.isArray(body.items)||body.items.length<1||body.items.length>Object.keys(market.prices).length)return fail(400,'items')

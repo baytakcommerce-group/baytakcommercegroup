@@ -154,3 +154,29 @@ test('Product page and sitemap reflect current published items only',async()=>{
   assert.doesNotMatch((await get()).body,/QA400.html/)
  }finally{store.db=old;if(origin)process.env.PAY_ORIGIN=origin;else delete process.env.PAY_ORIGIN}
 })
+
+test('Market POST preserves Node headers, including for the US delivery handoff',async()=>{
+ const handler=require('../api/market'),old=store.db
+ const request=new (require('node:http').IncomingMessage)(null)
+ const res={setHeader(){},status(n){this.code=n;return this},json(data){this.data=data}}
+ try{
+  store.db=()=>db
+  request.headers={'x-vercel-ip-country':'US','content-type':'application/json'}
+  request.method='GET'
+  await handler(request,res)
+  assert.equal(res.data.country,'US')
+  request.method='POST'
+  request.body={market:'US',destination:'US',postal:'10001',state:'NY',items:[{id:'B101',qty:1}],cents:3900}
+  await handler(request,res)
+  assert.equal(res.code,200)
+  assert.equal(res.data.country,'US')
+  assert.equal(res.data.cents,3900)
+  request.body.cents=1
+  await handler(request,res)
+  assert.equal(res.code,409)
+  request.headers['x-vercel-ip-country']='GB'
+  await handler(request,res)
+  assert.equal(res.code,403)
+  assert.equal(res.data.error,'location')
+ }finally{store.db=old;request.destroy()}
+})
