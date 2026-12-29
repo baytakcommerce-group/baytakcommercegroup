@@ -4,6 +4,7 @@ const challenge=require('./_lib/challenge')
 const payments=require('./_lib/payments')
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
+ let stage='request'
  try{
   if(req.method!=='POST'||!/^application\/json\b/i.test(req.headers['content-type']||''))store.fail(405,'POST JSON only.')
   if(Number(req.headers['content-length'])>32000||Buffer.byteLength(JSON.stringify(req.body||{}))>32000)store.fail(413,'Order too large.')
@@ -28,11 +29,35 @@ module.exports=async(req,res)=>{
    return res.status(200).json(o)
   }
   if(b.action!=='create')store.fail(400,'Invalid request.')
+  stage='limit'
   await store.rate(store.db(),req)
+  stage='verification'
   await challenge.verify(b.challenge)
+  stage='buyer'
   if(typeof b.customer?.email==='string')await store.rate(store.db(),req,'buyer',b.customer.email.trim().toLowerCase())
+  stage='inventory'
   await store.transaction(q=>require('./_lib/operations').clean(q,provider.mode()))
-  const result=await store.transaction(async q=>payments.create(q,{headers:req.headers,pricing:await require('./_lib/panel').snapshot(q,provider.mode(),true,true)},b))
+  stage='pricing'
+  const result=await store.transaction(async q=>{
+   const pricing=await require('./_lib/panel').snapshot(q,provider.mode(),true,true)
+   stage='order'
+   const result=await payments.create(q,{headers:req.headers,pricing},b,async(order,config)=>{
+    stage=order.method==='paypal'?'paypal':'stripe'
+    const session=await provider.start(order,config)
+    stage='save'
+    return session
+   })
+   stage='commit'
+   return result
+  })
   res.status(200).json(result)
- }catch(e){res.status(e.safe?e.status:503).json({error:e.safe||'Payment could not be opened. Check your order before retrying.'})}
+ }catch(e){
+  const status=e.safe?e.status:503
+  if(req.body?.action==='create'){
+   const reason=['StripeAuthenticationError','StripeInvalidRequestError','StripePermissionError','StripeConnectionError','StripeRateLimitError','TimeoutError'].includes(e.type||e.name)?(e.type||e.name):'unavailable'
+   const sql=['23505','23514','23502','42703','42P01','42501','22P02'].includes(e.code)?e.code:undefined
+   console.warn('Checkout stopped',{stage,status,reason,sql})
+  }
+  res.status(status).json({stage,error:e.safe||'Payment could not be opened. Check your order before retrying.'})
+ }
 }

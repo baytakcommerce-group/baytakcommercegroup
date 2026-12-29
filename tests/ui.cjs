@@ -26,7 +26,7 @@ async function test(file,hash=''){
   const u=new URL(path,url),api=require('..'+u.pathname)
   const res={code:200,setHeader(k,v){if(k==='Set-Cookie')cookie=v.split(';')[0]},status(n){this.code=n;return this},json(data){this.data=data}}
   await api({method:options.method||'GET',headers:{cookie,origin:url,'content-type':'application/json',authorization:options.headers?.Authorization,'x-vercel-ip-country':'US'},body:JSON.parse(options.body||'{}'),query:Object.fromEntries(u.searchParams)},res)
-  return {ok:res.code===200,json:async()=>res.data}
+  return {ok:res.code===200,status:res.code,json:async()=>res.data}
  }
  w.eval([...d.querySelectorAll('script[src]')].map(s=>read(new URL(s.src).pathname.slice(1))).join('\n;'))
  if(file==='admin/index.html'){
@@ -100,7 +100,7 @@ async function test(file,hash=''){
   w.confirm=()=>true;del.click();await until(ready)
   assert.match(d.querySelector('#msg').textContent,/product B100/)
   assert.ok(d.querySelector('.delete-media'))
- }else if(hash==='#checkout/B101/1'){
+ }else if(hash==='#checkout/B112/1'){
   await until(()=>d.querySelector('#delivery'))
   const f=d.querySelector('#delivery')
   for(const [k,v] of Object.entries({name:'John Smith',email:'john@example.org',address:'123 Test Street',city:'New York',zip:'10001',state:'NY'}))f.elements.namedItem(k).value=v
@@ -113,20 +113,46 @@ async function test(file,hash=''){
   w.fetch=fetch
   await f.onsubmit({preventDefault(){}})
   handoff=w.sessionStorage.getItem('bt-checkout')
-  assert.equal(JSON.parse(handoff).cents,3900)
+  assert.equal(JSON.parse(handoff).cents,2900)
  }else if(file==='index.html'){
   await until(()=>d.querySelector('main').textContent.includes('QA headphones'))
   assert.ok(d.querySelector('main img[src*="api/image"]'))
  }else {
   if(!hash){
    await until(()=>d.querySelector('#fees')?.textContent.includes('Shipping'))
-   assert.match(d.querySelector('.total').textContent,/39[.]00/)
+   assert.match(d.querySelector('.total').textContent,/29[.]00/)
    const script=d.querySelector('script[src*="challenges.cloudflare.com"]')
    assert.ok(script&&d.querySelector('#pay').disabled)
-   w.turnstile={render(slot,opts){assert.equal(opts.action,'checkout');opts.callback('simulated')}}
+   w.turnstile={reset(){},render(slot,opts){assert.equal(opts.action,'checkout');opts.callback('simulated')}}
    script.onload()
    assert.equal(d.querySelector('#pay').disabled,false)
-   console.log('B101 delivery to payment and simulated widget passed')
+   const providers=require('../api/_lib/providers'),stripe=providers.stripe,fetch=global.fetch
+   let created=0
+   try{
+    global.fetch=async()=>({ok:true,json:async()=>({success:false,'error-codes':['invalid-input-secret']})})
+    await d.querySelector('#pay').onclick()
+    assert.match(d.querySelector('#error').textContent,/verification 503/)
+    assert.ok(d.querySelector('#pay').disabled)
+    script.onload()
+    global.fetch=async (endpoint,init)=>{
+     assert.equal(endpoint,'https://challenges.cloudflare.com/turnstile/v0/siteverify')
+     assert.equal(init.body.get('response'),'simulated')
+     return {ok:true,json:async()=>({success:true,hostname:'example.org',action:'checkout'})}
+    }
+    providers.stripe=()=>({checkout:{sessions:{create:async (params,options)=>{
+     created++
+     assert.deepEqual(params.allowed_payment_method_types,['card'])
+     assert.equal(Object.hasOwn(params,'payment_method_types'),false)
+     assert.equal(params.line_items[0].price_data.unit_amount,2900)
+     assert.equal(options.idempotencyKey,params.client_reference_id)
+     return {id:'mock-ui',url:'https://checkout.stripe.com/mock'}
+    }}}})
+    await d.querySelector('#pay').onclick()
+    assert.equal(d.querySelector('#error').textContent,'')
+    assert.equal(created,1)
+    assert.match(JSON.parse(w.sessionStorage.getItem('bt-checkout')).id,/^BT-/)
+   }finally{providers.stripe=stripe;global.fetch=fetch}
+   console.log('Delivery, challenge, server order and simulated Stripe redirect passed')
    return
   }
   await until(()=>d.body.textContent.includes('Checkout complete'))
@@ -140,7 +166,7 @@ async function main(){
  for(const file of ['tests/setup.sql','ops/upgrade.sql','ops/test-only.sql','ops/workspace.sql'])await db.exec(fs.readFileSync(file,'utf8'))
  await test('admin/index.html')
  await test('index.html','#item/B100')
- await test('index.html','#checkout/B101/1')
+ await test('index.html','#checkout/B112/1')
  Object.assign(process.env,{PAY_DATABASE_URL:'offline',US_PRICING:'inclusive',STRIPE_SECRET_KEY:'sk_test_sample',STRIPE_WEBHOOK_SECRET:'mock',TURNSTILE_SITE_KEY:'sample',TURNSTILE_SECRET_KEY:'mock'})
  await test('payment.html')
  await test('payment.html','?order='+id)

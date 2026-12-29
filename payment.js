@@ -12,7 +12,11 @@ const format=(r,n)=>new Intl.NumberFormat(r.locale,{style:'currency',currency:r.
 async function api(data){
  const r=await fetch('/api/payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(24000)})
  const body=await r.json()
- if(!r.ok)throw Error(body.error||'Service unavailable.')
+ if(!r.ok){
+  const message=body.error||'Service unavailable.'
+  const stage=/^[a-z]{3,16}$/.test(body.stage||'')?body.stage:'request'
+  throw Object.assign(Error(message),{stage,status:r.status})
+ }
  return body
 }
 function result(title,text,action=''){
@@ -220,7 +224,7 @@ async function checkout(){
  await reprice()
  button.onclick=async()=>{
   if(busy||!priced||options.siteKey&&!challenge)return
-  busy=true
+  busy=true;$('#error').textContent=''
   promo.disabled=true;$('#apply').disabled=true
   const method=$('input:checked').value
   button.disabled=true;button.textContent='Opening secure checkout…'
@@ -233,7 +237,14 @@ async function checkout(){
    const url=new URL(result.url)
    if(!['https://checkout.stripe.com','https://www.paypal.com','https://www.sandbox.paypal.com'].includes(url.origin))throw Error('Unable to open checkout.')
    location.assign(url.href)
-  }catch(e){busy=false;if(options.siteKey){challenge='';window.turnstile.reset(widget)}promo.disabled=!!draft.id;$('#apply').disabled=!!draft.id;$('#error').textContent=e.message.startsWith('Out of stock')?e.message:'Could not start payment. Check for an existing checkout or contact Baytak before retrying.';update()}
+  }catch(e){
+   busy=false
+   if(options.siteKey){challenge='';window.turnstile?.reset(widget)}
+   promo.disabled=!!draft.id;$('#apply').disabled=!!draft.id
+   const message=e.status?e.message:'Could not start payment. Check for an existing checkout or contact Baytak before retrying.'
+   $('#error').textContent=message+(options.mode==='test'?' ('+(e.stage||'browser')+' '+(e.status||'connection')+')':'')
+   update()
+  }
  }
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

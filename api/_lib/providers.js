@@ -35,7 +35,7 @@ async function start(o,c){
  const label='Baytak '+o.id
  let external,url
  if(o.method!=='paypal'){
-  const s=await stripe(c).checkout.sessions.create({mode:'payment',expires_at:Math.floor(Date.now()/1000)+1920,adaptive_pricing:{enabled:false},payment_method_types:o.method==='card'?['card']:['card','link'],customer_email:o.customer.email,client_reference_id:o.id,metadata:{order:o.id,market:o.market,method:o.method},payment_intent_data:{metadata:{order:o.id}},line_items:[{quantity:1,price_data:{currency:o.currency.toLowerCase(),unit_amount:o.cents,product_data:{name:label}}}],success_url:back,cancel_url:cancel},{idempotencyKey:o.id})
+  const s=await module.exports.stripe(c).checkout.sessions.create({mode:'payment',expires_at:Math.floor(Date.now()/1000)+1920,adaptive_pricing:{enabled:false},allowed_payment_method_types:o.method==='card'?['card']:['card','link'],customer_email:o.customer.email,client_reference_id:o.id,metadata:{order:o.id,market:o.market,method:o.method},payment_intent_data:{metadata:{order:o.id}},line_items:[{quantity:1,price_data:{currency:o.currency.toLowerCase(),unit_amount:o.cents,product_data:{name:label}}}],success_url:back,cancel_url:cancel},{idempotencyKey:o.id})
   external=s.id;url=s.url
  }else if(o.method==='paypal'){
   const pp=await paypal(c),d=o.customer
